@@ -1,8 +1,8 @@
 /* Service Worker：离线缓存 + 通知 */
-var CACHE = 'xjk-v1';
+var CACHE = 'xjk-v3';
 var ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/store.js', './js/engine.js', './js/recognize.js', './js/notify.js', './js/app.js',
+  './js/store.js', './js/engine.js', './js/app.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'
 ];
 
@@ -20,30 +20,20 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
-  if (new URL(e.request.url).origin !== self.location.origin) return;
+  var url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  // 网络优先：有网就拿最新版，断网才用缓存
   e.respondWith(
-    caches.match(e.request).then(function (cached) {
-      return cached || fetch(e.request).then(function (res) {
+    fetch(e.request).then(function (res) {
+      if (res && res.ok) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-        return res;
-      }).catch(function () { return cached; });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(e.request).then(function (cached) {
+        return cached || caches.match('./index.html');
+      });
     })
   );
-});
-
-self.addEventListener('notificationclick', function (e) {
-  e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window' }).then(function (list) {
-    if (list.length) return list[0].focus();
-    return clients.openWindow('./index.html');
-  }));
-});
-
-self.addEventListener('message', function (e) {
-  if (e.data && e.data.type === 'notify') {
-    self.registration.showNotification(e.data.title, {
-      body: e.data.body, tag: e.data.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png'
-    });
-  }
 });

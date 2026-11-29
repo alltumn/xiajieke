@@ -18,145 +18,70 @@
 <div class="app">
   <header class="topbar">
     <div class="brand"><span class="brand-mark">下</span><span>下节课</span></div>
-    <div class="topbar-right">
-      <span class="week-badge" id="weekBadge">—</span>
-      <button class="icon-btn" id="btnSettings" aria-label="设置">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19.14 12.94a7.5 7.5 0 0 0 .05-.94 7.5 7.5 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.03.31-.05.62-.05.94s.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.21.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2Z"/></svg>
-      </button>
-    </div>
+    <button class="icon-btn" id="btnSettings" aria-label="设置">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19.14 12.94a7.5 7.5 0 0 0 .05-.94 7.5 7.5 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.03.31-.05.62-.05.94s.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.21.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2Z"/></svg>
+    </button>
   </header>
 
   <main class="main">
-    <!-- 首页 -->
+
+    <!-- 第一页：下节课 -->
     <section class="page active" id="page-home">
-      <div class="date-line" id="dateLine"></div>
+      <div class="context-row">
+        <div class="context-chip week-chip" id="chipWeek">—</div>
+        <div class="context-chip day-chip" id="chipDay">—</div>
+      </div>
 
       <div class="hero-card" id="heroCard">
         <div class="hero-top">
           <span class="hero-label" id="heroLabel">下节课</span>
-          <span class="hero-week" id="heroWeek"></span>
+          <span class="hero-target" id="heroTarget"></span>
         </div>
         <div class="hero-name" id="heroName">—</div>
-        <div class="hero-schedule">
-          <span class="hero-time-main" id="heroTime">—</span>
-          <span class="hero-period-note" id="heroPeriodNote"></span>
-        </div>
+        <div class="hero-time-main" id="heroTime">—</div>
         <div class="hero-meta">
           <span class="hero-place" id="heroPlace"></span>
+          <span class="hero-period-note" id="heroPeriodNote"></span>
         </div>
         <div class="hero-count" id="heroCount"></div>
         <div class="hero-progress"><div class="hero-progress-bar" id="heroProgress"></div></div>
       </div>
 
-      <div class="section-title">
-        <span>今日课程</span>
-        <button class="text-btn" id="btnEditToday">编辑</button>
-      </div>
-      <div class="today-list" id="todayList"></div>
-
-      <div class="quick-actions">
-        <button class="action-card" id="btnScan">
-          <span class="action-icon camera">
-            <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9Zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z"/></svg>
-          </span>
-          <span class="action-text"><b>拍照识别课表</b><small>拍一张，自动生成课表</small></span>
-          <span class="action-arrow">›</span>
-        </button>
-        <button class="action-card" id="btnGoSchedule">
-          <span class="action-icon table">
-            <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1 4v3h4V8H5Zm6 0v3h4V8h-4Zm6 0v3h3V8h-3ZM5 13v3h4v-3H5Zm6 0v3h4v-3h-4Zm6 0v3h3v-3h-3Z"/></svg>
-          </span>
-          <span class="action-text"><b>查看完整课表</b><small>左右滑看一周</small></span>
-          <span class="action-arrow">›</span>
-        </button>
-      </div>
+      <button class="go-schedule" id="btnGoSchedule">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1 4v3h4V8H5Zm6 0v3h4V8h-4Zm6 0v3h3V8h-3ZM5 13v3h4v-3H5Zm6 0v3h4v-3h-4Zm6 0v3h3v-3h-3Z"/></svg>
+        <span>查看 / 编辑完整课表</span><span class="go-arrow">›</span>
+      </button>
     </section>
 
-    <!-- 课表页 -->
+    <!-- 第二页：完整课表 -->
     <section class="page" id="page-schedule">
       <div class="schedule-head">
-        <div class="schedule-title" id="scheduleTitle">第 1 周 · 单周</div>
-        <div class="week-nav">
-          <button class="icon-btn small" id="btnPrevWeek" aria-label="上一周">‹</button>
-          <button class="today-chip" id="btnThisWeek">本周</button>
-          <button class="icon-btn small" id="btnNextWeek" aria-label="下一周">›</button>
-        </div>
+        <div class="schedule-title" id="scheduleTitle">第 1 周</div>
       </div>
+
+      <div class="mode-switch" id="modeSwitch">
+        <button class="mode-btn active" data-mode="all">每周</button>
+        <button class="mode-btn" data-mode="odd">单周</button>
+        <button class="mode-btn" data-mode="even">双周</button>
+      </div>
+      <p class="mode-hint" id="modeHint">当前录入模式：每周。添加的课程每周都上。</p>
+
       <div class="swipe-hint">左右滑动切换星期</div>
       <div class="day-tabs" id="dayTabs"></div>
       <div class="day-pager" id="dayPager"></div>
       <button class="fab" id="btnAddCourse" aria-label="添加课程">+</button>
     </section>
 
-    <!-- 设置页 -->
-    <section class="page" id="page-settings">
-      <div class="settings-group">
-        <div class="group-title">学期设置</div>
-        <div class="setting-row">
-          <div><b>开学第一周周一</b><small>用于计算周次和单双周</small></div>
-          <input type="date" id="setSemesterStart">
-        </div>
-        <div class="setting-row">
-          <div><b>学期总周数</b><small>超过后显示假期</small></div>
-          <input type="number" id="setTotalWeeks" min="1" max="30" value="20">
-        </div>
-      </div>
-
-      <div class="settings-group">
-        <div class="group-title">节次时间</div>
-        <div class="setting-row">
-          <div><b>每节课的起止时间</b><small>学校作息不同可自定义，默认 11 节</small></div>
-          <button class="text-btn" id="btnEditPeriods">编辑</button>
-        </div>
-      </div>
-
-      <div class="settings-group">
-        <div class="group-title">上课提醒</div>
-        <div class="setting-row">
-          <div><b>课前提醒</b><small>打开 App 或通知栏提醒</small></div>
-          <select id="setReminder">
-            <option value="0">不提醒</option>
-            <option value="10">提前 10 分钟</option>
-            <option value="20">提前 20 分钟</option>
-            <option value="30" selected>提前 30 分钟</option>
-            <option value="60">提前 60 分钟</option>
-          </select>
-        </div>
-        <button class="wide-btn" id="btnNotifyTest">测试通知</button>
-      </div>
-
-      <div class="settings-group">
-        <div class="group-title">拍照识别 API（可选）</div>
-        <p class="group-hint">填入兼容 OpenAI 格式的多模态模型即可自动识别课表；不填则使用演示模式。Key 只存在你手机本地，不会上传。</p>
-        <button class="wide-btn" id="btnFillQwen" style="margin-top:0">一键填入通义千问地址</button>
-        <div class="setting-row column">
-          <label>API 地址<input type="url" id="setApiUrl" placeholder="https://api.example.com/v1/chat/completions"></label>
-          <label>API Key<input type="password" id="setApiKey" placeholder="sk-..."></label>
-          <label>模型名<input type="text" id="setApiModel" placeholder="qwen-vl-max"></label>
-        </div>
-      </div>
-
-      <div class="settings-group">
-        <div class="group-title">数据</div>
-        <button class="wide-btn" id="btnExport">导出课表 JSON</button>
-        <button class="wide-btn danger" id="btnReset">清空所有数据</button>
-        <p class="group-hint">数据只保存在你的手机本地，不会上传。</p>
-      </div>
-    </section>
   </main>
 
   <nav class="tabbar">
     <button class="tab active" data-page="home">
       <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="m12 3 9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8Z"/></svg>
-      <span>首页</span>
+      <span>下节课</span>
     </button>
     <button class="tab" data-page="schedule">
       <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1 4v3h4V8H5Zm6 0v3h4V8h-4Zm6 0v3h3V8h-3ZM5 13v3h4v-3H5Zm6 0v3h4v-3h-4Zm6 0v3h3v-3h-3Z"/></svg>
       <span>课表</span>
-    </button>
-    <button class="tab" data-page="settings">
-      <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19.14 12.94a7.5 7.5 0 0 0 .05-.94 7.5 7.5 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.74 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.03.31-.05.62-.05.94s.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.21.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2Z"/></svg>
-      <span>设置</span>
     </button>
   </nav>
 </div>
@@ -173,8 +98,6 @@
 
 <script src="js/store.js"></script>
 <script src="js/engine.js"></script>
-<script src="js/recognize.js"></script>
-<script src="js/notify.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

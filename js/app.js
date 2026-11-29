@@ -1,13 +1,15 @@
-/* 主应用：渲染、交互、弹层 */
+/* 主应用：两页（下节课 / 课表）+ 设置弹层 + 课程手动录入 */
 (function (global) {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var Store = global.Store, Engine = global.Engine, Recognize = global.Recognize, Notifier = global.Notifier;
+  var Store = global.Store, Engine = global.Engine;
 
   var WEEK_NAMES = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  var MODE_LABEL = { all: '每周', odd: '单周', even: '双周' };
+
   var currentPage = 'home';
-  var scheduleWeek = null;   // 课表页显示的周次
+  var entryMode = 'all';     // 录入/显示模式：all | odd | even
   var scheduleDay = 1;       // 当前选中的星期
 
   function esc(s) {
@@ -48,24 +50,26 @@
       t.classList.toggle('active', t.dataset.page === name);
     });
     if (name === 'schedule') renderSchedule();
-    if (name === 'settings') fillSettings();
     if (window.scrollTo) window.scrollTo(0, 0);
   }
   document.querySelectorAll('.tab').forEach(function (tab) {
     tab.addEventListener('click', function () { switchPage(tab.dataset.page); });
   });
-  $('btnSettings').addEventListener('click', function () { switchPage('settings'); });
   $('btnGoSchedule').addEventListener('click', function () { switchPage('schedule'); });
+  $('btnSettings').addEventListener('click', openSettingsSheet);
 
-  /* ---------- 首页渲染 ---------- */
+  /* ---------- 首页：下节课 ---------- */
   function renderHome() {
     var now = new Date();
     var data = Store.load();
     var info = Engine.getWeekInfo(now, data.settings);
 
-    $('weekBadge').textContent = info.inSemester ? ('第' + info.week + '周 · ' + (info.isOdd ? '单' : '双')) : '假期';
-    $('dateLine').textContent = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + WEEK_NAMES[Engine.dayOfWeek(now)] +
-      (info.inSemester ? ' · 第 ' + info.week + ' 周（' + (info.isOdd ? '单周' : '双周') + '）' : ' · 假期中');
+    // 顶部两个醒目信息：单双周 + 星期几
+    $('chipWeek').textContent = info.inSemester
+      ? '第 ' + info.week + ' 周 · ' + (info.isOdd ? '单周' : '双周')
+      : '假期中';
+    $('chipWeek').classList.toggle('alt', !info.inSemester || !info.isOdd);
+    $('chipDay').textContent = WEEK_NAMES[Engine.dayOfWeek(now)];
 
     var next = Engine.findNextCourse(now, data);
     var card = $('heroCard');
@@ -74,22 +78,22 @@
     if (next.status === 'holiday') {
       card.classList.add('idle');
       $('heroLabel').textContent = '假期中';
-      $('heroWeek').textContent = '';
+      $('heroTarget').textContent = '';
       $('heroName').textContent = '好好休息';
-      $('heroPlace').textContent = '开学后可查看课表';
+      $('heroPlace').textContent = '开学后就能看到下节课';
       $('heroTime').textContent = '—';
       $('heroPeriodNote').textContent = '';
-      $('heroCount').textContent = '记得在设置里检查开学日期';
+      $('heroCount').textContent = '如需调整，去设置里改开学日期';
       $('heroProgress').style.width = '0%';
     } else if (next.status === 'none') {
       card.classList.add('idle');
       $('heroLabel').textContent = '暂无课程';
-      $('heroWeek').textContent = Engine.describeWeek(info.week, info.isOdd);
-      $('heroName').textContent = '本学期课已上完';
-      $('heroPlace').textContent = '';
+      $('heroTarget').textContent = '';
+      $('heroName').textContent = '当前没有课';
+      $('heroPlace').textContent = '去课表页添加课程吧';
       $('heroTime').textContent = '—';
       $('heroPeriodNote').textContent = '';
-      $('heroCount').textContent = '可在课表页添加课程';
+      $('heroCount').textContent = '';
       $('heroProgress').style.width = '0%';
     } else {
       var c = next.course;
@@ -99,7 +103,7 @@
       } else {
         $('heroLabel').textContent = next.isTomorrow ? '明天的下一节' : (next.dayOffset > 1 ? '接下来的课' : '下节课');
       }
-      $('heroWeek').textContent = Engine.describeWeek(next.weekNo, next.weekNo % 2 === 1) + ' · ' + WEEK_NAMES[next.targetDay];
+      $('heroTarget').textContent = WEEK_NAMES[next.targetDay];
       $('heroName').textContent = c.name;
       $('heroPlace').textContent = c.location || '地点未填';
       $('heroTime').textContent = next.startLabel + '–' + next.endLabel;
@@ -110,47 +114,27 @@
         $('heroCount').innerHTML = '距离下课还有 <b>' + remain + '</b> 分钟';
         $('heroProgress').style.width = Engine.formatProgress(now, next.start, next.end) + '%';
       } else {
-        $('heroCount').innerHTML = '距离上课还有 <b>' + Engine.formatCountdown(next.start - now).replace(' ', ' ') + '</b>';
+        $('heroCount').innerHTML = '距离上课还有 <b>' + Engine.formatCountdown(next.start - now) + '</b>';
         $('heroProgress').style.width = '0%';
       }
     }
-
-    renderTodayList(now, data);
   }
 
-  function renderTodayList(now, data) {
-    var list = Engine.todayCourses(now, data);
-    var html = '';
-    if (!list.length) {
-      html = '<div class="empty">今天没有课，享受自由时间 ✦</div>';
-    } else {
-      list.forEach(function (item) {
-        var c = item.course;
-        var state = now < item.start ? 'upcoming' : (now >= item.start && now < item.end ? 'now' : 'past');
-        var flag = state === 'now' ? '进行中' : (state === 'past' ? '已结束' : Engine.weekLabel(c.weeks));
-        html += '<div class="today-item ' + (state === 'now' ? 'now' : (state === 'past' ? 'past' : '')) + '">' +
-          '<div class="ti-time">' + item.startLabel + '<br>' + item.endLabel + '</div>' +
-          '<div class="ti-main"><b>' + esc(c.name) + '</b><small>' + esc(c.location || '地点未填') +
-          (c.teacher ? ' · ' + esc(c.teacher) : '') + '</small></div>' +
-          '<span class="ti-flag">' + flag + '</span>' +
-        '</div>';
-      });
-    }
-    $('todayList').innerHTML = html;
-  }
-
-  /* ---------- 课表页渲染 ---------- */
+  /* ---------- 课表页 ---------- */
   function renderSchedule() {
     var data = Store.load();
-    var nowInfo = Engine.getWeekInfo(new Date(), data.settings);
-    var total = nowInfo.totalWeeks;
-    if (scheduleWeek == null) scheduleWeek = nowInfo.inSemester ? nowInfo.week : 1;
-    scheduleWeek = Math.max(1, Math.min(total, scheduleWeek));
-    var isOdd = scheduleWeek % 2 === 1;
+    var info = Engine.getWeekInfo(new Date(), data.settings);
+    var weekNo = info.inSemester ? info.week : 1;
+    $('scheduleTitle').textContent = '第 ' + weekNo + ' 周' + (info.inSemester ? '' : '（假期预览）');
 
-    $('scheduleTitle').textContent = '第 ' + scheduleWeek + ' 周 · ' + (isOdd ? '单周' : '双周');
+    // 模式按钮状态
+    document.querySelectorAll('.mode-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.mode === entryMode);
+    });
+    $('modeHint').textContent = entryMode === 'all'
+      ? '全部课程总览。点 + 添加每周都上的课。'
+      : MODE_LABEL[entryMode] + '课表：显示每周课和' + MODE_LABEL[entryMode] + '课。点 + 添加的课默认归入' + MODE_LABEL[entryMode] + '。';
 
-    // 星期标签
     var tabsHtml = '';
     for (var d = 1; d <= 7; d++) {
       var today = Engine.dayOfWeek(new Date()) === d;
@@ -163,25 +147,36 @@
         scheduleDay = Number(btn.dataset.day);
         renderSchedule();
         var pager = $('dayPager');
-        pager.scrollTo({ left: (scheduleDay - 1) * pager.clientWidth, behavior: 'smooth' });
+        if (pager.scrollTo) pager.scrollTo({ left: (scheduleDay - 1) * pager.clientWidth, behavior: 'smooth' });
+        else pager.scrollLeft = (scheduleDay - 1) * pager.clientWidth;
       });
     });
 
-    // 每一天的列
+    // 课表页是"录入视图"：按模式过滤，不受真实周次影响
+    // 每周=全部课程；单周=每周课+单周课；双周=每周课+双周课
     var pagerHtml = '';
     for (var day = 1; day <= 7; day++) {
-      var list = Engine.coursesOnDay(day, scheduleWeek, data.courses);
+      var list = data.courses.filter(function (c) {
+        if (c.day !== day) return false;
+        if (entryMode === 'all') return true;
+        if (c.weeks === 'all') return true;
+        if (c.weeks === entryMode) return true;
+        // 指定周范围/列表：看该模式代表周是否命中
+        var sampleWeek = entryMode === 'odd' ? 1 : 2;
+        return Engine.weekMatches(c.weeks, sampleWeek);
+      }).sort(function (a, b) { return a.startPeriod - b.startPeriod; });
       var body = '';
       if (!list.length) {
-        body = '<div class="empty">没有课</div>';
+        body = '<div class="empty">暂无课程<br><small>点右下角 + 添加</small></div>';
       } else {
         list.forEach(function (c) {
           var t = Engine.periodText(data.settings.periods, c.startPeriod, c.endPeriod);
           var note = Engine.periodNote(c.startPeriod, c.endPeriod);
+          var modeTag = c.weeks === 'all' ? '' : '<span class="mode-tag">' + Engine.weekLabel(c.weeks) + '</span>';
           body += '<div class="course-card" style="border-left-color:' + esc(c.color) + '" data-id="' + esc(c.id) + '">' +
             '<div class="cc-period"><b>' + esc(t) + '</b><small>' + esc(note) + '</small></div>' +
-            '<div class="cc-body"><b>' + esc(c.name) + '</b><small>' + esc(c.location || '地点未填') +
-            (c.teacher ? ' · ' + esc(c.teacher) : '') + ' · ' + Engine.weekLabel(c.weeks) + '</small></div>' +
+            '<div class="cc-body"><b>' + esc(c.name) + modeTag + '</b><small>' + esc(c.location || '地点未填') +
+            (c.teacher ? ' · ' + esc(c.teacher) : '') + '</small></div>' +
             '<button class="cc-del" data-del="' + esc(c.id) + '">×</button>' +
           '</div>';
         });
@@ -194,15 +189,13 @@
     $('dayPager').querySelectorAll('.cc-del').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var id = btn.dataset.del;
-        if (confirm('删除这节课？')) { Store.removeCourse(id); renderSchedule(); renderHome(); toast('已删除'); }
+        if (confirm('删除这节课？')) { Store.removeCourse(btn.dataset.del); renderSchedule(); renderHome(); toast('已删除'); }
       });
     });
     $('dayPager').querySelectorAll('.course-card').forEach(function (card) {
       card.addEventListener('click', function () { openCourseSheet(card.dataset.id); });
     });
 
-    // 滑动同步标签
     var pager = $('dayPager');
     pager.onscroll = function () {
       var idx = Math.round(pager.scrollLeft / pager.clientWidth) + 1;
@@ -213,25 +206,24 @@
         });
       }
     };
-    // 初次定位
     setTimeout(function () { pager.scrollLeft = (scheduleDay - 1) * pager.clientWidth; }, 0);
   }
 
-  $('btnPrevWeek').addEventListener('click', function () { scheduleWeek--; renderSchedule(); });
-  $('btnNextWeek').addEventListener('click', function () { scheduleWeek++; renderSchedule(); });
-  $('btnThisWeek').addEventListener('click', function () {
-    var info = Engine.getWeekInfo(new Date(), Store.load().settings);
-    scheduleWeek = info.inSemester ? info.week : 1;
-    scheduleDay = Engine.dayOfWeek(new Date());
+  // 模式切换：既是显示过滤，也是新增课程的默认周次类型
+  $('modeSwitch').addEventListener('click', function (e) {
+    var btn = e.target.closest('.mode-btn');
+    if (!btn) return;
+    entryMode = btn.dataset.mode;
     renderSchedule();
   });
 
-  /* ---------- 课程编辑 ---------- */
+  /* ---------- 课程录入 / 编辑 ---------- */
   function openCourseSheet(id) {
     var data = Store.load();
     var c = id ? data.courses.find(function (x) { return x.id === id; }) : null;
     var isNew = !c;
-    c = c || { name: '', location: '', teacher: '', day: 1, startPeriod: 1, endPeriod: 2, weeks: 'all', color: Store.COLORS[0] };
+    var defaultWeeks = entryMode === 'all' ? 'all' : entryMode;
+    c = c || { name: '', location: '', teacher: '', day: scheduleDay, startPeriod: 1, endPeriod: 2, weeks: defaultWeeks, color: Store.COLORS[0] };
 
     var periodOpts = '';
     for (var i = 1; i <= data.settings.periods.length; i++) {
@@ -305,7 +297,7 @@
         if (!name) { toast('请填写课程名称'); return; }
         var sp = Number(body.querySelector('#fStart').value);
         var ep = Number(body.querySelector('#fEnd').value);
-        if (ep < sp) { toast('结束节次不能早于开始节次'); return; }
+        if (ep < sp) { toast('结束时间不能早于开始时间'); return; }
         var mode = body.querySelector('#fWeeksMode').value;
         var weeks = mode === 'range'
           ? { from: Number(body.querySelector('#fFrom').value) || 1, to: Number(body.querySelector('#fTo').value) || 20 }
@@ -331,9 +323,54 @@
     });
   }
   $('btnAddCourse').addEventListener('click', function () { openCourseSheet(null); });
-  $('btnEditToday').addEventListener('click', function () { switchPage('schedule'); });
 
-  /* ---------- 节次时间编辑 ---------- */
+  /* ---------- 设置弹层 ---------- */
+  function openSettingsSheet() {
+    var s = Store.load().settings;
+    var html =
+      '<div class="settings-group">' +
+        '<div class="group-title">学期设置</div>' +
+        '<div class="setting-row"><div><b>开学第一周周一</b><small>用于计算周次和单双周</small></div><input type="date" id="setSemesterStart" value="' + esc(s.semesterStart || '') + '"></div>' +
+        '<div class="setting-row"><div><b>学期总周数</b><small>超过后首页显示假期</small></div><input type="number" id="setTotalWeeks" min="1" max="30" value="' + esc(s.totalWeeks) + '"></div>' +
+      '</div>' +
+      '<div class="settings-group">' +
+        '<div class="group-title">节次时间</div>' +
+        '<div class="setting-row"><div><b>每节课的起止时间</b><small>默认 11 节，按学校作息改</small></div><button class="text-btn" id="btnEditPeriods">编辑</button></div>' +
+      '</div>' +
+      '<div class="settings-group">' +
+        '<div class="group-title">数据</div>' +
+        '<button class="wide-btn" id="btnExport">导出课表 JSON</button>' +
+        '<button class="wide-btn danger" id="btnReset">清空所有数据</button>' +
+        '<p class="group-hint">所有数据只保存在你的手机本地，不上传服务器。</p>' +
+      '</div>';
+
+    openSheet('设置', html, function (body) {
+      body.querySelector('#setSemesterStart').addEventListener('change', function (e) {
+        Store.update(function (d) { d.settings.semesterStart = e.target.value; });
+        renderHome(); toast('开学日期已更新');
+      });
+      body.querySelector('#setTotalWeeks').addEventListener('change', function (e) {
+        Store.update(function (d) { d.settings.totalWeeks = Math.max(1, Number(e.target.value) || 20); });
+        renderHome(); toast('已保存');
+      });
+      body.querySelector('#btnEditPeriods').addEventListener('click', openPeriodsSheet);
+      body.querySelector('#btnExport').addEventListener('click', function () {
+        var text = JSON.stringify(Store.load(), null, 2);
+        var blob = new Blob([text], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '下节课-课表-' + Engine.fmtDate(new Date()) + '.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast('已导出');
+      });
+      body.querySelector('#btnReset').addEventListener('click', function () {
+        if (!confirm('确定清空所有课程和设置？此操作不可恢复。')) return;
+        Store.resetAll(); closeSheet(); renderHome(); toast('已清空');
+      });
+    });
+  }
+
   function openPeriodsSheet() {
     var periods = Store.load().settings.periods.slice();
     function render() {
@@ -363,201 +400,19 @@
           var bad = periods.some(function (p) { return !p.start || !p.end || p.end <= p.start; });
           if (bad) { toast('时间格式或先后顺序有误'); return; }
           Store.update(function (d) { d.settings.periods = periods; });
-          closeSheet(); renderHome(); renderSchedule(); toast('节次时间已保存');
+          closeSheet(); renderHome(); toast('节次时间已保存');
         });
       });
     }
     render();
   }
 
-  /* ---------- 拍照识别 ---------- */
-  $('btnScan').addEventListener('click', function () {
-    var html =
-      '<p class="group-hint">拍下课表或选择图片，自动识别课程。识别后可逐条修改再导入。</p>' +
-      '<label class="scan-area" for="scanFile"><b>＋ 拍照 / 选择图片</b><br><span id="scanTip">支持课程表照片、截图</span></label>' +
-      '<input type="file" id="scanFile" accept="image/*" capture="environment">' +
-      '<div id="scanPreview"></div>' +
-      '<div id="scanResult"></div>' +
-      '<button class="secondary-btn" id="btnDemo">没有配置 API？用演示数据体验</button>';
-
-    openSheet('拍照识别课表', html, function (body) {
-      var fileInput = body.querySelector('#scanFile');
-      var resultBox = body.querySelector('#scanResult');
-      var previewBox = body.querySelector('#scanPreview');
-
-      fileInput.addEventListener('change', function () {
-        var file = fileInput.files && fileInput.files[0];
-        if (!file) return;
-        resultBox.innerHTML = '';
-        var reader = new FileReader();
-        reader.onload = function () {
-          previewBox.innerHTML = '<img class="scan-preview" src="' + reader.result + '">';
-        };
-        reader.readAsDataURL(file);
-        var settings = Store.load().settings;
-        if (!settings.apiUrl || !settings.apiKey) {
-          resultBox.innerHTML = '<p class="group-hint">未配置 API，请在设置里填写，或点下方按钮用演示数据体验。</p>';
-          return;
-        }
-        resultBox.innerHTML = '<p class="group-hint">正在识别中，请稍候…</p>';
-        Recognize.recognize(file, settings).then(function (courses) {
-          showScanResult(courses, resultBox);
-        }).catch(function (err) {
-          resultBox.innerHTML = '<p class="group-hint">识别失败：' + esc(err.message) + '<br>可手动添加课程。</p>';
-        });
-      });
-
-      body.querySelector('#btnDemo').addEventListener('click', function () {
-        showScanResult(Recognize.demoCourses(), resultBox);
-      });
-    });
-  });
-
-  function showScanResult(courses, box) {
-    if (!courses.length) {
-      box.innerHTML = '<p class="group-hint">没有识别到课程，请换一张更清晰的课表照片。</p>';
-      return;
-    }
-    var periods = Store.load().settings.periods;
-    function timeSelect(field, selected) {
-      var opts = '';
-      for (var n = 1; n <= periods.length; n++) {
-        opts += '<option value="' + n + '"' + (n === selected ? ' selected' : '') + '>' + esc(Engine.periodOption(periods, n)) + '</option>';
-      }
-      return '<select data-f="' + field + '">' + opts + '</select>';
-    }
-    var html = '<div class="section-title"><span>识别结果（可直接修改）</span></div>';
-    courses.forEach(function (c, i) {
-      html += '<div class="result-item" data-i="' + i + '">' +
-        '<b>' + esc(c.name) + '</b>' +
-        '<div class="ri-grid">' +
-          '<label>星期 <select data-f="day">' +
-            [1,2,3,4,5,6,7].map(function (d) { return '<option value="' + d + '"' + (d === c.day ? ' selected' : '') + '>' + WEEK_NAMES[d] + '</option>'; }).join('') +
-          '</select></label>' +
-          '<label>地点 <input data-f="location" value="' + esc(c.location) + '"></label>' +
-          '<label>开始时间 ' + timeSelect('startPeriod', c.startPeriod) + '</label>' +
-          '<label>结束时间 ' + timeSelect('endPeriod', c.endPeriod) + '</label>' +
-        '</div></div>';
-    });
-    html += '<button class="primary-btn" id="btnImportScan">导入这 ' + courses.length + ' 节课</button>';
-    html += '<button class="secondary-btn" id="btnReplaceScan">清空现有课表并导入</button>';
-    box.innerHTML = html;
-
-    box.querySelector('#btnImportScan').addEventListener('click', function () {
-      var out = collectScanResult(box, courses);
-      out.forEach(function (c) { Store.addCourse(c); });
-      closeSheet(); renderHome(); renderSchedule(); toast('已导入 ' + out.length + ' 节课');
-    });
-    box.querySelector('#btnReplaceScan').addEventListener('click', function () {
-      if (!confirm('这会清空现有课表，确定吗？')) return;
-      var out = collectScanResult(box, courses);
-      Store.clearCourses();
-      out.forEach(function (c) { Store.addCourse(c); });
-      closeSheet(); renderHome(); renderSchedule(); toast('已替换为 ' + out.length + ' 节课');
-    });
-  }
-
-  function collectScanResult(box, courses) {
-    return Array.prototype.map.call(box.querySelectorAll('.result-item'), function (item, i) {
-      var c = Object.assign({}, courses[i]);
-      item.querySelectorAll('[data-f]').forEach(function (input) {
-        var f = input.dataset.f;
-        c[f] = (f === 'day' || f === 'startPeriod' || f === 'endPeriod') ? Number(input.value) : input.value;
-      });
-      c.id = Store.newId();
-      return c;
-    });
-  }
-
-  /* ---------- 设置页 ---------- */
-  function fillSettings() {
-    var s = Store.load().settings;
-    $('setSemesterStart').value = s.semesterStart || '';
-    $('setTotalWeeks').value = s.totalWeeks;
-    $('setReminder').value = String(s.reminderMinutes);
-    $('setApiUrl').value = s.apiUrl || '';
-    $('setApiKey').value = s.apiKey || '';
-    $('setApiModel').value = s.apiModel || '';
-  }
-
-  function bindSettings() {
-    $('setSemesterStart').addEventListener('change', function (e) {
-      Store.update(function (d) { d.settings.semesterStart = e.target.value; });
-      scheduleWeek = null; renderHome(); toast('学期起始已更新');
-    });
-    $('setTotalWeeks').addEventListener('change', function (e) {
-      Store.update(function (d) { d.settings.totalWeeks = Math.max(1, Number(e.target.value) || 20); });
-      renderHome(); toast('已保存');
-    });
-    $('setReminder').addEventListener('change', function (e) {
-      Store.update(function (d) { d.settings.reminderMinutes = Number(e.target.value); });
-      if (Number(e.target.value) > 0) {
-        Notifier.requestPermission().then(function (p) {
-          toast(p === 'granted' ? '通知已开启' : '通知未授权，请在浏览器设置中开启');
-        });
-      }
-      toast('已保存');
-    });
-    $('btnEditPeriods').addEventListener('click', openPeriodsSheet);
-    $('btnFillQwen').addEventListener('click', function () {
-      $('setApiUrl').value = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-      $('setApiModel').value = 'qwen-vl-max-latest';
-      ['setApiUrl', 'setApiKey', 'setApiModel'].forEach(function (id) { $(id).dispatchEvent(new Event('change')); });
-      toast('地址已填入，再粘贴你的 DashScope Key 即可');
-    });
-    ['setApiUrl', 'setApiKey', 'setApiModel'].forEach(function (id) {
-      $(id).addEventListener('change', function () {
-        Store.update(function (d) {
-          d.settings.apiUrl = $('setApiUrl').value.trim();
-          d.settings.apiKey = $('setApiKey').value.trim();
-          d.settings.apiModel = $('setApiModel').value.trim();
-        });
-        toast('API 配置已保存');
-      });
-    });
-    $('btnNotifyTest').addEventListener('click', function () {
-      Notifier.requestPermission().then(function (p) {
-        if (p === 'granted') {
-          Notifier.test() ? toast('测试通知已发送') : toast('当前浏览器不支持后台通知');
-        } else {
-          toast('通知权限未授予');
-        }
-      });
-    });
-    $('btnExport').addEventListener('click', function () {
-      var text = JSON.stringify(Store.load(), null, 2);
-      var blob = new Blob([text], { type: 'application/json' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = '下节课-课表-' + Engine.fmtDate(new Date()) + '.json';
-      a.click();
-      URL.revokeObjectURL(a.href);
-      toast('已导出');
-    });
-    $('btnReset').addEventListener('click', function () {
-      if (!confirm('确定清空所有课程和设置？此操作不可恢复。')) return;
-      Store.resetAll(); scheduleWeek = null; fillSettings(); renderHome(); toast('已清空');
-    });
-  }
-
   /* ---------- 启动 ---------- */
-  function tick() { renderHome(); }
   function init() {
     switchPage('home');
     renderHome();
-    bindSettings();
-    setInterval(tick, 30000);
+    setInterval(renderHome, 30000);
 
-    // 通知循环
-    Notifier.startLoop();
-
-    // 跨天自动刷新课表周
-    setInterval(function () {
-      var info = Engine.getWeekInfo(new Date(), Store.load().settings);
-      if (currentPage === 'schedule' && info.week !== scheduleWeek) renderSchedule();
-    }, 60000);
-
-    // 注册 Service Worker
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW 注册失败', e); });
     }

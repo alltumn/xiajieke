@@ -26,11 +26,7 @@
       settings: {
         semesterStart: '',      // 第一周周一日期 YYYY-MM-DD，空则按本周一起算
         totalWeeks: 20,
-        reminderMinutes: 30,
-        periods: DEFAULT_PERIODS.slice(),
-        apiUrl: '',
-        apiKey: '',
-        apiModel: ''
+        periods: DEFAULT_PERIODS.slice()
       },
       courses: []
     };
