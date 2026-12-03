@@ -1,26 +1,41 @@
-/* 浏览统计 · Cloudflare Web Analytics
+/* 浏览统计 · 51LA 网站统计（国内可直连，后台中文）
  * ------------------------------------------------------------------
- * 免费、无 Cookie、不采指纹、不存 PII；后台可看 PV / UV / 来源 / 国家 / 设备。
+ * 免费、后台在国内可直接打开、无需加速器；看 PV / UV / 来源 / 设备 / 地域。
  * 只统计"打开 App 一次"，不上传任何课表内容、周数或课程名。
  *
  * 配置步骤（只需做一次）：
- *   1. 打开 https://dash.cloudflare.com/ → 左侧「Web Analytics」→「添加站点」
- *   2. 填入你的 GitHub Pages 网址，复制生成的 Token（一串十六进制字符）
- *   3. 把下面 TOKEN 变量填成你复制的 Token
- *   4. 重新上传 js/analytics.js 覆盖即可，网址不变
+ *   1. 打开 https://www.51.la/ 注册账号（手机号），登录后进入「网站统计 V6」。
+ *   2. 应用管理 → 添加应用：名称随便填，域名填你的 GitHub Pages 域名
+ *      （例如 你的用户名.github.io，不要带 https:// 和路径）。
+ *   3. 添加后在「参数设置 → 统计代码 → 手动安装 → 获取 SDK 追踪代码」
+ *      里复制 id（也叫 ck，一串以数字开头的字符）。
+ *   4. 把下面 SITE_ID 变量填成这个 id，重新上传 js/analytics.js 覆盖即可。
  *
- * TOKEN 留空时完全不统计：本地调试不产生垃圾数据，线上也需填了才生效。
+ * SITE_ID 留空（默认）→ 完全不加载统计脚本，本地调试不产生垃圾数据。
+ * 51LA 会用 Cookie 做访客去重（仅统计用途），但不采集任何课表数据。
  */
 (function () {
   'use strict';
 
-  var TOKEN = ''; // ← 在这里填入 Cloudflare Web Analytics Token
+  var SITE_ID = '3176729'; // ← 51LA 的应用 ID（id / ck）
 
-  if (!TOKEN) return;
+  if (!SITE_ID) return;
 
-  var beacon = document.createElement('script');
-  beacon.defer = true;
-  beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-  beacon.setAttribute('data-cf-beacon', JSON.stringify({ token: TOKEN }));
-  document.head.appendChild(beacon);
+  function init() {
+    if (!window.LA || typeof window.LA.init !== 'function') return;
+    window.LA.init({ id: SITE_ID, ck: SITE_ID });
+  }
+
+  if (window.LA && typeof window.LA.init === 'function') {
+    init();
+    return;
+  }
+
+  var s = document.createElement('script');
+  s.charset = 'UTF-8';
+  s.id = 'LA_COLLECT';
+  s.src = 'https://sdk.51.la/js-sdk-pro.min.js';
+  s.async = true;
+  s.onload = init;
+  document.head.appendChild(s);
 })();
