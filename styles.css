@@ -261,20 +261,33 @@ input,select{outline:none}
 .tl-handle:active::after{filter:brightness(1.2)}
 
 /* 周视图 */
-.week-scroll{
-  height:100%;overflow:auto;-webkit-overflow-scrolling:touch;
-  overscroll-behavior:contain;background:var(--surface);
+#weekView{display:flex;flex-direction:column;height:100%}
+#weekView[style*="display:none"]{display:none}
+.week-bar{
+  flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:8px 10px;
+  background:var(--surface-2);border-bottom:1px solid var(--line);
 }
-.week-grid{position:relative;display:flex;min-width:max-content;padding-bottom:36px}
+.week-bar-hint{font-size:11px;color:var(--ink3);margin-right:auto}
+.week-scroll{
+  flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;background:var(--surface);
+  transform:translate3d(0,0,0);will-change:transform;
+}
+.week-scroll.elastic-release{transition:transform .48s cubic-bezier(.22,.8,.28,1)}
+.week-grid{
+  position:relative;display:flex;min-width:max-content;padding-bottom:36px;
+  --wk-col-w:132px;--wk-time-w:46px;
+  transform:translate3d(0,0,0);will-change:transform;
+}
 .week-time-col{
-  position:sticky;left:0;width:46px;flex:0 0 46px;background:var(--surface);z-index:3;
+  position:sticky;left:0;width:var(--wk-time-w);flex:0 0 var(--wk-time-w);background:var(--surface);z-index:3;
   border-right:1px solid var(--line);
 }
 .week-time-col .wt{
   position:absolute;width:100%;text-align:right;padding-right:6px;font-size:10px;
   color:var(--ink3);font-variant-numeric:tabular-nums;transform:translateY(-6px);
 }
-.week-day-col{position:relative;width:132px;flex:0 0 132px;border-right:1px solid var(--line)}
+.week-day-col{position:relative;width:var(--wk-col-w);flex:0 0 var(--wk-col-w);border-right:1px solid var(--line)}
 .week-day-head{
   position:sticky;top:0;z-index:2;background:var(--surface);height:34px;
   display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;
@@ -343,9 +356,21 @@ input,select{outline:none}
   background:var(--surface-2);color:var(--ink2);font-size:13px;
 }
 .seg button.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.color-row{display:flex;gap:8px;flex-wrap:wrap}
-.color-dot{width:26px;height:26px;border-radius:50%;border:2px solid transparent}
+.color-row{display:flex;flex-direction:column;gap:8px}
+.color-quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.color-dot{width:26px;height:26px;border-radius:50%;border:2px solid transparent;flex:0 0 auto}
 .color-dot.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.color-more{
+  width:26px;height:26px;border-radius:50%;border:1px dashed var(--line-strong);
+  background:var(--surface);color:var(--ink2);font-size:13px;line-height:1;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.color-more.active{border-style:solid;border-color:var(--ink);color:var(--ink);font-weight:700}
+.color-more-panel{padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2)}
+.color-more-panel[hidden]{display:none}
+.color-more-title{font-size:11px;color:var(--ink2);margin-bottom:9px}
+.color-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:9px;justify-items:center}
+.color-grid .color-dot{width:25px;height:25px}
 
 /* 合并后的课程名 + 联想 */
 .input-suggest{position:relative}

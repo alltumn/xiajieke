@@ -211,9 +211,18 @@
     for (var i = 1; i <= s.days; i++) {
       dayOpts += '<option value="' + i + '"' + (i === d ? ' selected' : '') + '>' + Engine.WEEK_NAMES[i] + '</option>';
     }
-    var colorHtml = Store.COLORS.map(function (c) {
-      return '<button class="color-dot' + (c === color ? ' active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>';
-    }).join('');
+    var quickN = Store.QUICK_COLOR_COUNT || 8;
+    function dotHtml(c) {
+      return '<button class="color-dot' + (c === color ? ' active' : '') + '" data-color="' +
+        c + '" title="' + c + '" style="background:' + c + '"></button>';
+    }
+    var quickHtml = Store.COLORS.slice(0, quickN).map(dotHtml).join('');
+    var moreHtml = Store.COLORS.slice(quickN).map(dotHtml).join('');
+    var colorHtml = '<div class="color-quick" id="fColorQuick">' + quickHtml +
+      '<button class="color-more" id="fColorMoreToggle" type="button" title="更多颜色">···</button>' +
+      '</div><div class="color-more-panel" id="fColorMorePanel" hidden>' +
+      '<div class="color-more-title">全部 ' + Store.COLORS.length + ' 种颜色</div>' +
+      '<div class="color-grid">' + quickHtml + moreHtml + '</div></div>';
     var weekBtns = [['all', '全'], ['odd', '单'], ['even', '双']].map(function (w) {
       return '<button data-weeks="' + w[0] + '" class="' + (weeks === w[0] ? 'active' : '') + '">' + w[1] + '</button>';
     }).join('');
@@ -278,11 +287,22 @@
       weeksVal = b.getAttribute('data-weeks');
       $('fWeeks').querySelectorAll('button').forEach(function (x) { x.classList.toggle('active', x === b); });
     });
-    $('fColors').addEventListener('click', function (e) {
+    var colorsBox = $('fColors');
+    var toggleBtn = $('fColorMoreToggle'), morePanel = $('fColorMorePanel');
+    toggleBtn.addEventListener('click', function () {
+      var open = morePanel.hidden;
+      morePanel.hidden = !open;
+      toggleBtn.classList.toggle('active', open);
+      toggleBtn.textContent = open ? '收起' : '···';
+    });
+    colorsBox.addEventListener('click', function (e) {
       var b = e.target.closest('[data-color]');
       if (!b) return;
       colorVal = b.getAttribute('data-color');
-      $('fColors').querySelectorAll('.color-dot').forEach(function (x) { x.classList.toggle('active', x === b); });
+      colorsBox.querySelectorAll('.color-dot').forEach(function (x) {
+        x.classList.toggle('active', x.getAttribute('data-color') === colorVal);
+      });
+      if (morePanel.hidden) toggleBtn.style.background = colorVal;
     });
     nameInput.addEventListener('input', function () { renderSuggest(this.value); });
     nameInput.addEventListener('focus', function () { if (this.value.trim()) renderSuggest(this.value); });

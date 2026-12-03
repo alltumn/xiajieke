@@ -1,8 +1,8 @@
 /* Service Worker：离线缓存，网络优先 */
-var CACHE = 'xjk-v10';
+var CACHE = 'xjk-v12';
 var ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/store.js', './js/engine.js', './js/courses.js', './js/timeline.js', './js/app.js',
+  './js/analytics.js', './js/store.js', './js/engine.js', './js/courses.js', './js/timeline.js', './js/app.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'
 ];
 

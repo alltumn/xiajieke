@@ -87,8 +87,13 @@
       </div>
     </div>
 
-    <!-- 周视图模式：各天并列 -->
+    <!-- 周视图模式：各天并列，支持双指缩放与一屏全览 -->
     <div id="weekView" style="display:none">
+      <div class="week-bar">
+        <span class="week-bar-hint">双指缩放 · 空时段也显示</span>
+        <button class="jump-btn" id="btnWeekFit" type="button">全览</button>
+        <button class="jump-btn" id="btnWeekReset" type="button">复位</button>
+      </div>
       <div class="week-scroll" id="weekScroll">
         <div class="week-grid" id="weekGrid"></div>
       </div>
@@ -121,6 +126,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="js/analytics.js"></script>
 <script src="js/store.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/courses.js"></script>

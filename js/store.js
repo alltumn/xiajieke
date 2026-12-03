@@ -4,7 +4,16 @@
 
   var KEY = 'xjk_scheduler_v2';
 
-  var COLORS = ['#5b6cff', '#ff7a59', '#22b07d', '#9b6bff', '#ef5b9c', '#0ea5b7', '#f5a623', '#64748b'];
+  // 48 种课程颜色：前 8 种为常用色（编辑页默认展示），其余点「更多」展开
+  var COLORS = [
+    '#5b6cff', '#ff7a59', '#22b07d', '#9b6bff', '#ef5b9c', '#0ea5b7', '#f5a623', '#64748b',
+    '#ef4444', '#dc2626', '#f87171', '#e11d48', '#be123c', '#fb7185', '#f97316', '#ea580c',
+    '#fdba74', '#f59e0b', '#d97706', '#fbbf24', '#eab308', '#a3e635', '#84cc16', '#65a30d',
+    '#16a34a', '#4ade80', '#10b981', '#059669', '#34d399', '#14b8a6', '#0d9488', '#06b6d4',
+    '#0891b2', '#22d3ee', '#3b82f6', '#2563eb', '#1d4ed8', '#60a5fa', '#0284c7', '#6366f1',
+    '#4f46e5', '#8b5cf6', '#7c3aed', '#a855f7', '#9333ea', '#ec4899', '#db2777', '#f472b6'
+  ];
+  var QUICK_COLOR_COUNT = 8;
 
   function defaultData() {
     return {
@@ -125,6 +134,7 @@
   global.Store = {
     KEY: KEY,
     COLORS: COLORS,
+    QUICK_COLOR_COUNT: QUICK_COLOR_COUNT,
     DEFAULT_SETTINGS: defaultData().settings,
     load: load, save: save, update: update,
     addCourse: addCourse, updateCourse: updateCourse, removeCourse: removeCourse,

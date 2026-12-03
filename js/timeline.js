@@ -6,8 +6,10 @@
   var PX_PER_MIN = BASE_PX;       // 受双指缩放影响，1.0 ~ 1.6 倍
   var state = {
     day: 1, view: 'edit', draft: null, suppressClick: false,
-    zoom: 1, pinch: false
+    zoom: 1, pinch: false,
+    weekZoom: 1              // 周视图独立缩放：0.34（全览）~ 1.3
   };
+  var WEEK_BASE = 1.2, WEEK_MIN = 0.34, WEEK_MAX = 1.3;
   var drag = null, lastTap = null;
 
   function $(id) { return document.getElementById(id); }
@@ -134,18 +136,28 @@
     rail.innerHTML = html;
   }
 
+  function weekPx() { return WEEK_BASE * state.weekZoom; }
+  function weekColW() {
+    return Math.round(clamp(132 * state.weekZoom, 42, 168));
+  }
+  function weekTimeW() { return Math.round(clamp(46 * state.weekZoom, 26, 60)); }
+
+  /* 周视图：无论有没有课，整段时间范围都铺满刻度与空表格；缩放自如 */
   function renderWeekView() {
     var grid = $('weekGrid');
     if (!grid) return;
     var data = Store.load(), s = data.settings, r = viewRange(s);
+    var wpx = weekPx(), cw = weekColW(), tw = weekTimeW();
     grid.innerHTML = '';
-    grid.style.height = ((r.end - r.start) * PX_PER_MIN + 34) + 'px';
+    grid.style.height = Math.round((r.end - r.start) * wpx + 34) + 'px';
+    grid.style.setProperty('--wk-col-w', cw + 'px');
+    grid.style.setProperty('--wk-time-w', tw + 'px');
 
     var timeCol = document.createElement('div');
     timeCol.className = 'week-time-col';
     var labels = '';
     for (var m = r.start; m <= r.end; m += 60) {
-      labels += '<div class="wt" style="top:' + (Engine.minToY(m, r.start, PX_PER_MIN) + 34) + 'px">' +
+      labels += '<div class="wt" style="top:' + (Engine.minToY(m, r.start, wpx) + 34) + 'px">' +
         Engine.minToTime(m) + '</div>';
     }
     timeCol.innerHTML = labels;
@@ -157,8 +169,8 @@
       col.className = 'week-day-col';
       var lines = '';
       for (var mm = r.start; mm <= r.end; mm += 5) {
-        var yy = Engine.minToY(mm, r.start, PX_PER_MIN) + 34;
-        var op = mm % 60 === 0 ? '.9' : (mm % 30 === 0 ? '.6' : '.35');
+        var yy = Engine.minToY(mm, r.start, wpx) + 34;
+        var op = mm % 60 === 0 ? '.9' : (mm % 30 === 0 ? '.6' : '.34');
         lines += '<div class="wk-tick" style="top:' + yy + 'px;opacity:' + op + '"></div>';
       }
       col.innerHTML = '<div class="week-day-head' + (d === today ? ' today' : '') + '">' +
@@ -166,8 +178,8 @@
       Engine.coursesOnDay(d, data.courses).forEach(function (c) {
         var b = document.createElement('div');
         b.className = 'wk-block ' + blockClass(c) + (c.locked ? ' locked' : '');
-        b.style.cssText = 'top:' + (34 + yFor(c.startMin, s)) + 'px;height:' +
-          Math.max(18, (c.endMin - c.startMin) * PX_PER_MIN) + 'px;--course:' + esc(c.color) +
+        b.style.cssText = 'top:' + (34 + Engine.minToY(c.startMin, r.start, wpx)) + 'px;height:' +
+          Math.max(18, (c.endMin - c.startMin) * wpx) + 'px;--course:' + esc(c.color) +
           ';--wash:' + esc(tint(c.color, .12)) + ';--tint:' + esc(tint(c.color, .24)) + ';';
         b.title = Engine.displayName(c) + ' ' + Engine.minToTime(c.startMin) + '–' +
           Engine.minToTime(c.endMin) + (c.location ? ' · ' + c.location : '');
@@ -178,6 +190,92 @@
       });
       grid.appendChild(col);
     }
+  }
+
+  function applyWeekZoom(z, anchor) {
+    var next = clamp(z, WEEK_MIN, WEEK_MAX);
+    if (Math.abs(next - state.weekZoom) < .005) return;
+    var scroller = $('weekScroll'), rect = scroller ? scroller.getBoundingClientRect() : null;
+    var oldPx = weekPx();
+    if (scroller && !anchor) {
+      var cx = rect ? rect.left + scroller.clientWidth / 2 : 0;
+      var cy = rect ? rect.top + scroller.clientHeight / 2 : 0;
+      anchor = {
+        min: Engine.yToMin(scroller.scrollTop + scroller.clientHeight / 2,
+          viewRange(Store.load().settings).start, oldPx, Store.load().settings.snap),
+        x: cx, y: cy
+      };
+    }
+    state.weekZoom = next;
+    renderWeekView();
+    if (scroller && anchor) {
+      var s = Store.load().settings;
+      var localY = rect && anchor.y != null ? anchor.y - rect.top : 0;
+      scroller.scrollTop = Math.max(0, Engine.minToY(anchor.min, viewRange(s).start, weekPx()) - localY);
+    }
+  }
+  function weekFit() {
+    var scroller = $('weekScroll');
+    if (!scroller) return;
+    var s = Store.load().settings, r = viewRange(s);
+    var span = r.end - r.start;
+    var h = scroller.clientHeight || 560;
+    var z = clamp((h - 34) / (span * WEEK_BASE), WEEK_MIN, WEEK_MAX);
+    // 若容器很宽，也把七列压进可视宽度
+    var w = scroller.clientWidth || 360;
+    var widthZ = clamp((w - weekTimeW()) / (s.days * 132), WEEK_MIN, WEEK_MAX);
+    state.weekZoom = Math.min(z, widthZ);
+    renderWeekView();
+    if (global.App) App.toast('已全览整周');
+  }
+  function weekReset() {
+    if (Math.abs(state.weekZoom - 1) < .01) return;
+    state.weekZoom = 1;
+    renderWeekView();
+    var scroller = $('weekScroll');
+    if (scroller) { scroller.scrollTop = 0; scroller.scrollLeft = 0; }
+    if (global.App) App.toast('周视图已复位');
+  }
+  function previewWeekZoom(scale) {
+    var grid = $('weekGrid');
+    if (!grid) return;
+    grid.classList.remove('elastic-release');
+    grid.style.transformOrigin = '50% 0';
+    grid.style.transform = 'scale(' + scale + ')';
+  }
+  function commitWeekZoom(scale) {
+    var grid = $('weekGrid');
+    if (grid) { grid.style.transform = ''; grid.style.transformOrigin = ''; }
+    applyWeekZoom(state.weekZoom * scale);
+  }
+  function bindWeekPinch(scrollerId) {
+    var scroller = $(scrollerId);
+    if (!scroller || scroller.dataset.pinch) return;
+    scroller.dataset.pinch = '1';
+    var startDist = 1, active = false, ratio = 1;
+    scroller.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 2) return;
+      active = true;
+      drag = null; lastTap = null;
+      startDist = touchDist(e.touches[0], e.touches[1]) || 1;
+      ratio = 1;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    scroller.addEventListener('touchmove', function (e) {
+      if (!active || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      var want = state.weekZoom * touchDist(e.touches[0], e.touches[1]) / startDist;
+      ratio = clamp(want, WEEK_MIN, WEEK_MAX) / state.weekZoom;
+      previewWeekZoom(ratio);
+    }, { passive: false });
+    function end(e) {
+      if (!active || e.touches.length >= 2) return;
+      active = false;
+      if (Math.abs(ratio - 1) > .01) commitWeekZoom(ratio);
+      else previewWeekZoom(1);
+    }
+    scroller.addEventListener('touchend', end, { passive: true });
+    scroller.addEventListener('touchcancel', end, { passive: true });
   }
 
   function setView(view) {
@@ -566,7 +664,10 @@
     bindElastic('timelineScroll', 'timeline');
     bindElastic('weekScroll', 'weekGrid');
     bindPinch('timelineScroll');
+    bindWeekPinch('weekScroll');
     on('btnResetZoom', 'click', resetZoom);
+    on('btnWeekFit', 'click', weekFit);
+    on('btnWeekReset', 'click', weekReset);
   }
 
   global.Timeline = {
