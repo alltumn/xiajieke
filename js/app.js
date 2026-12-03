@@ -62,7 +62,7 @@
       name.textContent = '好好休息';
       time.textContent = '';
       place.textContent = '';
-      count.textContent = '在设置里检查开学日期';
+      count.textContent = '可点顶部周数查看';
       renderHeroRail(null, nowMin);
       return;
     }
@@ -116,32 +116,25 @@
   }
   function closeSheet() { $('sheetMask').classList.remove('show'); }
 
-  /* ---------- 首页第几周：点击直接改当前周 ---------- */
+  /* ---------- 首页第几周：点击直接改当前周（1–30，手动指定） ---------- */
   function openWeekSheet() {
     var s = Store.load().settings;
     var info = Engine.weekInfoOf(new Date(), s);
     var html =
       '<div class="group-title">当前教学周</div>' +
-      '<div class="setting-row"><label>周数（1–' + s.totalWeeks + '）' +
-        '<input type="number" id="wkNum" min="1" max="' + s.totalWeeks + '" value="' + info.week + '"></label></div>' +
+      '<div class="setting-row"><label>周数（1–30）' +
+        '<input type="number" id="wkNum" min="1" max="30" value="' + info.week + '"></label></div>' +
       '<button class="primary-btn" id="wkSave">保存当前周</button>' +
-      '<button class="secondary-btn" id="wkAuto">按开学日期自动计算</button>' +
-      '<p class="group-hint" style="margin-top:14px">改这里会同步更新首页的第几周、单双周，以及「下节课」本周筛选。学期总周数仍按原来的设置计算。</p>';
+      '<p class="group-hint" style="margin-top:14px">这里手动指定当前是第几周，会同步更新首页周数、单双周，以及「下节课」的本周筛选。</p>';
     openSheet('当前周数', html);
 
     $('wkSave').addEventListener('click', function () {
       var n = Number($('wkNum').value);
-      if (!isFinite(n) || n < 1 || n > s.totalWeeks) { toast('请输入 1 到 ' + s.totalWeeks + ' 之间的周数'); return; }
+      if (!isFinite(n) || n < 1 || n > 30) { toast('请输入 1 到 30 之间的周数'); return; }
       Store.update(function (d) { d.settings.weekOverride = Math.round(n); });
       closeSheet();
       renderHome();
       toast('已设为第' + Math.round(n) + '周');
-    });
-    $('wkAuto').addEventListener('click', function () {
-      Store.update(function (d) { d.settings.weekOverride = 0; });
-      closeSheet();
-      renderHome();
-      toast('已恢复自动计算');
     });
   }
 
@@ -224,12 +217,8 @@
     var weekBtns = [['all', '全'], ['odd', '单'], ['even', '双']].map(function (w) {
       return '<button data-weeks="' + w[0] + '" class="' + (weeks === w[0] ? 'active' : '') + '">' + w[1] + '</button>';
     }).join('');
-    var majorOpts = Courses.MAJORS.map(function (m) {
-      return '<option value="' + m.key + '"' + (m.key === s.major ? ' selected' : '') + '>' + m.label + '</option>';
-    }).join('');
 
     var html =
-      '<div class="form-row"><label>课程库分类（只影响下方联想）</label><select id="fMajor">' + majorOpts + '</select></div>' +
       '<div class="form-row"><label>课程名称</label>' +
         '<div class="input-suggest">' +
           '<input id="fName" value="' + esc(course ? course.name : '') + '" placeholder="输入课程名，或输入关键字从下方选择" autocomplete="off">' +
@@ -249,8 +238,8 @@
 
     openSheet(isNew ? '添加课程' : '编辑课程', html);
 
-    var weeksVal = weeks, colorVal = color, majorVal = s.major;
-    var pool = Courses.poolFor(majorVal);
+    var weeksVal = weeks, colorVal = color;
+    var pool = Courses.poolFor(''); // 不分类，全部课程都参与联想
     var suggest = $('fSuggest'), nameInput = $('fName');
     var matches = [], activeIdx = -1;
 
@@ -283,12 +272,6 @@
       });
     }
 
-    $('fMajor').addEventListener('change', function () {
-      majorVal = this.value;
-      Store.update(function (dd) { dd.settings.major = majorVal; });
-      pool = Courses.poolFor(majorVal);
-      if (nameInput.value.trim()) renderSuggest(nameInput.value); else hideSuggest();
-    });
     $('fWeeks').addEventListener('click', function (e) {
       var b = e.target.closest('[data-weeks]');
       if (!b) return;
@@ -369,9 +352,10 @@
       '<div class="group-title">使用提示</div>' +
       '<p class="group-hint">' +
         '• 课表页单击/拖动只滚动，<b>双击空白处</b>划出时间段，再点「录入课程」。<br>' +
-        '• 课程保存后自动锁定，<b>双击解锁</b>；双击日期或课程可选中，点左栏垃圾桶删除。<br>' +
+        '• 课程保存后自动锁定，<b>双击解锁</b>后再双击编辑；<b>删除课程</b>在编辑弹层底部「删除这节课」。<br>' +
+        '• 左栏固定周一～周日 7 天，没有垃圾桶，也不能增删日期。<br>' +
         '• 双指以手指中心<b>局部放大</b>，点「复位」恢复原始比例；拖到顶/底有阻尼回弹。<br>' +
-        '• 首页「第几周」可点开改当前周；课表页「时间范围」可改起止时间。<br>' +
+        '• 首页「第几周」可点开手动改 1–30 周；课表页「时间范围」可改起止时间。<br>' +
         '• 周视图每个课程块显示课程名、完整起止时间与地点。' +
       '</p>' +
       '<div class="group-title">存储说明</div>' +

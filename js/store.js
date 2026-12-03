@@ -9,15 +9,13 @@
   function defaultData() {
     return {
       settings: {
-        semesterStart: '',   // 第一周周一 YYYY-MM-DD，空则按本周一起算
-        totalWeeks: 20,
-        days: 5,             // 5 | 6 | 7
+        totalWeeks: 30,      // 学期总周数
+        days: 7,             // 固定七天时间轴
         dayStart: 420,       // 07:00
         dayEnd: 1320,        // 22:00
         snap: 5,             // 吸附刻度（分钟）
         defaultDuration: 90, // 新课默认时长
-        major: '',           // 课程库分类 key（在联想区选择）
-        weekOverride: 0,     // 首页手动指定的当前周，0=按开学日期自动算
+        weekOverride: 1,     // 首页手动指定的当前周（1–30）
         padBefore: 60,       // 时间轴起点前留白（分钟）
         padAfter: 60,        // 时间轴终点后留白（分钟）
         showPad: true        // 是否显示前后留白
@@ -58,13 +56,13 @@
     var base = defaultData();
     if (!d || typeof d !== 'object') return base;
     var s = Object.assign({}, base.settings, d.settings || {});
-    s.days = Math.min(7, Math.max(1, Math.round(Number(s.days) || 5)));
+    s.days = 7; // 固定七天，忽略旧数据中的天数
     s.dayStart = clampMin(s.dayStart, 0, 1380, 420);
     s.dayEnd = clampMin(s.dayEnd, s.dayStart + 60, 1440, 1320);
-    s.totalWeeks = clampMin(s.totalWeeks, 1, 60, 20);
+    s.totalWeeks = 30; // 固定 30 周
     s.snap = [1, 5, 10, 15, 30].indexOf(Number(s.snap)) >= 0 ? Number(s.snap) : 5;
     s.defaultDuration = clampMin(s.defaultDuration, 10, 480, 90);
-    s.weekOverride = clampMin(s.weekOverride, 0, 60, 0);
+    s.weekOverride = clampMin(s.weekOverride, 1, 30, 1);
     s.padBefore = clampMin(s.padBefore, 0, 180, 60);
     s.padAfter = clampMin(s.padAfter, 0, 180, 60);
     s.showPad = s.showPad !== false;

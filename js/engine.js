@@ -41,29 +41,22 @@
     return String(course.name || '').replace(/\s*[（(](全|单|双|周)[）)]\s*$/, '') + '(' + weekType(course.weeks) + ')';
   }
 
+  /* 当前周完全由用户手动指定（1–totalWeeks），不按开学日期自动计算 */
   function weekInfoOf(date, settings) {
     var s = settings || {};
-    var start = s.semesterStart ? new Date(s.semesterStart + 'T00:00:00') : null;
-    if (!start || isNaN(start.getTime())) {
-      var now = new Date(date);
-      var d = dayOfWeek(now);
-      start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (d - 1));
-    }
-    var target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    var base = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    var diff = Math.round((target - base) / 86400000);
-    var week = Math.floor(diff / 7) + 1;
-    if (s.weekOverride) {
-      var ov = Number(s.weekOverride);
-      if (isFinite(ov) && ov > 0) week = Math.round(ov);
-    }
-    var total = s.totalWeeks || 20;
+    var total = clampWeek(s.totalWeeks, 30);
+    var week = clampWeek(s.weekOverride, 1);
     return {
       week: week,
       isOdd: week % 2 === 1,
-      inTerm: week >= 1 && week <= total,
+      inTerm: true,
       total: total
     };
+  }
+  function clampWeek(v, fb) {
+    var n = Math.round(Number(v));
+    if (!isFinite(n) || n < 1) return fb;
+    return Math.min(30, n);
   }
 
   function weekMatches(weeks, weekNo) {

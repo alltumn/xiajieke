@@ -6,9 +6,9 @@
   var PX_PER_MIN = BASE_PX;       // 受双指缩放影响，1.0 ~ 1.6 倍
   var state = {
     day: 1, view: 'edit', draft: null, suppressClick: false,
-    zoom: 1, pinch: false, selected: null   // selected: {type:'day'|'course', id}
+    zoom: 1, pinch: false
   };
-  var drag = null, lastTap = null, lastDayTap = null;
+  var drag = null, lastTap = null;
 
   function $(id) { return document.getElementById(id); }
   function on(id, type, fn) {
@@ -86,8 +86,7 @@
 
     var list = Engine.coursesOnDay(state.day, data.courses); // 同表显示，不过滤单双周
     var html = list.map(function (c) {
-      var sel = state.selected && state.selected.type === 'course' && state.selected.id === c.id;
-      return '<div class="tl-block ' + blockClass(c) + (c.locked ? ' locked' : '') + (sel ? ' selected' : '') +
+      return '<div class="tl-block ' + blockClass(c) + (c.locked ? ' locked' : '') +
         '" data-id="' + esc(c.id) + '" style="' + blockStyle(c, s) + '">' +
         (c.locked ? '' : '<div class="tl-handle top" data-h="start"></div>') +
         '<div class="tl-edge start"></div>' +
@@ -127,18 +126,11 @@
     var html = '';
     for (var d = 1; d <= s.days; d++) {
       var count = Engine.coursesOnDay(d, data.courses).length;
-      var sel = state.selected && state.selected.type === 'day' && state.selected.id === d;
       html += '<button class="day-rail-btn' + (d === state.day ? ' active' : '') +
-        (d === today ? ' today' : '') + (sel ? ' selected' : '') +
+        (d === today ? ' today' : '') +
         '" data-day="' + d + '" type="button">' + Engine.WEEK_NAMES[d].replace('周', '') +
         (count ? '<span class="rail-count">' + count + '</span>' : '') + '</button>';
     }
-    html += '<div class="rail-actions">' +
-      '<button class="day-rail-add" data-act="add" type="button" aria-label="新增一天">+</button>' +
-      '<button class="day-rail-trash" data-act="trash" type="button" aria-label="删除选中项" title="删除选中项"' +
-      (state.selected ? '' : ' disabled') + '>' +
-      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>' +
-      '</button></div>';
     rail.innerHTML = html;
   }
 
@@ -334,10 +326,6 @@
       Math.abs(d.startY - lastTap.y) < 26 && lastTap.kind === d.type;
     if (!isDouble) {
       lastTap = { time: now, y: d.startY, kind: d.type };
-      if (d.type === 'courseTap') {
-        state.selected = { type: 'course', id: d.id };
-        renderTimeline();
-      }
       return;
     }
     lastTap = null;
@@ -361,11 +349,10 @@
     if (d.type === 'courseTap') {
       var c = findCourse(d.id);
       if (!c) return;
-      state.selected = { type: 'course', id: c.id };
       if (c.locked) {
         Store.updateCourse(c.id, { locked: false });
         renderTimeline();
-        if (global.App) App.toast('已解锁并选中，再次双击可编辑');
+        if (global.App) App.toast('已解锁，再次双击可编辑');
       } else if (global.App) {
         renderTimeline();
         App.openCourseSheet(c, c.day, c.startMin);
@@ -418,73 +405,10 @@
     if (e.target.closest('.draft-enter')) openDraft();
   }
 
-  /* 选中课程或日期后，点左栏垃圾桶删除（日期会连同该天课程一起删） */
-  function deleteSelected() {
-    var sel = state.selected;
-    if (!sel) return;
-    if (sel.type === 'course') {
-      var c = findCourse(sel.id);
-      if (!c) { state.selected = null; renderTimeline(); return; }
-      if (global.confirm && !confirm('确定删除「' + c.name + '」？')) return;
-      Store.removeCourse(sel.id);
-      state.selected = null;
-      if (state.draft && state.draft.day === c.day) state.draft = null;
-      renderTimeline();
-      if (global.App) { App.renderHome(); App.toast('已删除课程'); }
-      return;
-    }
-
-    var s = Store.load().settings;
-    if (s.days <= 1) { if (global.App) App.toast('至少保留一天'); return; }
-    var day = Number(sel.id);
-    if (global.confirm && !confirm('删除' + Engine.WEEK_NAMES[day] + '及该天所有课程？')) return;
-    Store.update(function (d) {
-      d.settings.days = Math.max(1, d.settings.days - 1);
-      d.courses = d.courses.filter(function (x) { return Number(x.day) !== day; });
-      d.courses.forEach(function (x) { if (Number(x.day) > day) x.day = Number(x.day) - 1; });
-    });
-    state.selected = null;
-    state.draft = null;
-    state.day = Math.min(state.day, s.days - 1);
-    lastTap = null;
-    lastDayTap = null;
-    renderTimeline();
-    if (global.App) { App.renderHome(); App.toast('已删除' + Engine.WEEK_NAMES[day]); }
-  }
-
   function dayRailClick(e) {
-    var add = e.target.closest('[data-act="add"]');
-    if (add) {
-      var d = Store.load();
-      if (d.settings.days >= 7) {
-        if (global.App) App.toast('已显示全部星期');
-        return;
-      }
-      var next = d.settings.days + 1;
-      Store.update(function (data) { data.settings.days = next; });
-      state.day = next;
-      state.draft = null;
-      state.selected = null;
-      lastTap = null;
-      lastDayTap = null;
-      renderTimeline();
-      if (global.App) App.toast('已新增' + Engine.WEEK_NAMES[next]);
-      return;
-    }
-    if (e.target.closest('[data-act="trash"]')) { deleteSelected(); return; }
     var btn = e.target.closest('.day-rail-btn');
     if (!btn) return;
-    var day = Number(btn.getAttribute('data-day'));
-    var now = Date.now();
-    if (lastDayTap && lastDayTap.day === day && now - lastDayTap.time < 340) {
-      lastDayTap = null;
-      state.selected = { type: 'day', id: day };
-      renderTimeline();
-      if (global.App) App.toast('已选中' + Engine.WEEK_NAMES[day] + '，点垃圾桶删除');
-      return;
-    }
-    lastDayTap = { time: now, day: day };
-    setDay(day);
+    setDay(Number(btn.getAttribute('data-day')));
   }
 
   function modeClick(e) {
