@@ -53,6 +53,10 @@
     var base = new Date(start.getFullYear(), start.getMonth(), start.getDate());
     var diff = Math.round((target - base) / 86400000);
     var week = Math.floor(diff / 7) + 1;
+    if (s.weekOverride) {
+      var ov = Number(s.weekOverride);
+      if (isFinite(ov) && ov > 0) week = Math.round(ov);
+    }
     var total = s.totalWeeks || 20;
     return {
       week: week,

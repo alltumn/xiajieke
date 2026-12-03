@@ -16,7 +16,11 @@
         dayEnd: 1320,        // 22:00
         snap: 5,             // 吸附刻度（分钟）
         defaultDuration: 90, // 新课默认时长
-        major: ''            // 专业分类 key
+        major: '',           // 课程库分类 key（在联想区选择）
+        weekOverride: 0,     // 首页手动指定的当前周，0=按开学日期自动算
+        padBefore: 60,       // 时间轴起点前留白（分钟）
+        padAfter: 60,        // 时间轴终点后留白（分钟）
+        showPad: true        // 是否显示前后留白
       },
       courses: []
     };
@@ -60,6 +64,10 @@
     s.totalWeeks = clampMin(s.totalWeeks, 1, 60, 20);
     s.snap = [1, 5, 10, 15, 30].indexOf(Number(s.snap)) >= 0 ? Number(s.snap) : 5;
     s.defaultDuration = clampMin(s.defaultDuration, 10, 480, 90);
+    s.weekOverride = clampMin(s.weekOverride, 0, 60, 0);
+    s.padBefore = clampMin(s.padBefore, 0, 180, 60);
+    s.padAfter = clampMin(s.padAfter, 0, 180, 60);
+    s.showPad = s.showPad !== false;
     var courses = Array.isArray(d.courses) ? d.courses : [];
     return {
       settings: s,
@@ -77,7 +85,8 @@
           startMin: sp,
           endMin: ep,
           weeks: normalizeWeeks(c.weeks),
-          color: c.color || COLORS[i % COLORS.length]
+          color: c.color || COLORS[i % COLORS.length],
+          locked: !!c.locked
         };
       })
     };

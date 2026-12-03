@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="styles.css">
 <title>下节课</title>
 </head>
-<body>
+<body data-page="home">
 
 <div class="topbar">
   <div class="brand"><span class="brand-mark">下</span><span class="brand-text">下节课</span></div>
@@ -29,18 +29,17 @@
     <div class="sw-title">建议先添加到主屏幕</div>
     <div class="sw-text">你现在是在浏览器里打开。iPhone 上浏览器和主屏幕图标的存储是分开的——在浏览器里录入的课表，添加到主屏幕后看不到。请先点底部「分享」→「添加到主屏幕」，再从桌面图标进入录入。</div>
   </div>
-  <button class="sw-close" id="swClose" aria-label="不再提示">×</button>
+  <button class="sw-close" id="swClose">不再提示</button>
 </div>
 
 <main id="main">
 
-  <!-- 第一页：下节课 -->
+  <!-- 第一页：下节课（无顶部栏） -->
   <section class="page active" id="page-home">
     <div class="home-wrap">
       <div class="home-head">
-        <div class="home-heading">下节课</div>
         <div class="context-row">
-          <span class="ctx-chip" id="chipWeek">第1周 · 单周</span>
+          <button class="ctx-chip chip-btn" id="chipWeek" type="button" title="点击修改当前周数">第1周 · 单周</button>
           <span class="ctx-chip alt" id="chipDay">周一</span>
         </div>
       </div>
@@ -55,11 +54,11 @@
           <div class="hero-count" id="heroCount"></div>
         </div>
         <div class="hero-lower">
-          <div class="hero-field">
+          <div class="hero-field hero-field-time">
             <span class="hero-label">时间</span>
             <div class="hero-time" id="heroTime"></div>
           </div>
-          <div class="hero-field">
+          <div class="hero-field hero-field-place">
             <span class="hero-label">地点</span>
             <div class="hero-place" id="heroPlace"></div>
           </div>
@@ -70,8 +69,6 @@
           <span class="hero-dot" id="heroDot" hidden></span>
         </div>
       </div>
-
-      <div class="home-tip" id="homeTip">点下方「课表」，先拖出时间段，再录入课程</div>
     </div>
   </section>
 
@@ -80,8 +77,11 @@
     <div class="schedule-head">
       <div class="mode-switch" id="modeSwitch">
         <button class="mode-btn active" data-view="edit">时间轴</button>
-        <button class="mode-btn" data-view="table">表格</button>
         <button class="mode-btn" data-view="week">周视图</button>
+      </div>
+      <div class="tutorial-tip" id="tutorialTip" hidden>
+        <div class="tutorial-body">双击空白处划出时间段，再点「录入课程」；双指可略微放大时间轴。保存后课程会锁定，双击可解锁。</div>
+        <button class="tutorial-close" id="tutorialClose">不再提示</button>
       </div>
     </div>
 
@@ -94,18 +94,14 @@
             <span class="jump-label">跳到</span>
             <input type="time" id="jumpTime" class="jump-input" step="300">
             <button class="jump-btn" id="btnJumpNow">现在</button>
-            <span class="jump-hint" id="jumpHint">在空白处拖动，先划定时间</span>
+            <button class="jump-btn" id="btnRange">时间范围</button>
+            <span class="jump-hint" id="jumpHint">双击编辑 · 双指放大</span>
           </div>
           <div class="timeline-scroll" id="timelineScroll">
             <div class="timeline" id="timeline"></div>
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- 表格模式：按天列出课程，可切回时间轴 -->
-    <div id="tableView" style="display:none">
-      <div class="table-scroll" id="tableList"></div>
     </div>
 
     <!-- 周视图模式：各天并列 -->

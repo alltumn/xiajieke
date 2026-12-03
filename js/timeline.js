@@ -1,10 +1,11 @@
-/* 时间轴编辑器 v3：先划区间后录课、5 分钟预渲染刻度、左栏日期、表格双向切换、阻尼回弹 */
+/* 时间轴编辑器 v4：双击编辑、单击滚动、双指微放大、草稿先行、锁定与冲突由保存层校验 */
 (function (global) {
   'use strict';
 
-  var PX_PER_MIN = 1.2; // 72px / 小时，5 分钟 = 6px
-  var state = { day: 1, view: 'edit', draft: null, suppressClick: false };
-  var drag = null;
+  var BASE_PX = 1.2;              // 72px / 小时
+  var PX_PER_MIN = BASE_PX;       // 受双指缩放影响，1.0 ~ 1.6 倍
+  var state = { day: 1, view: 'edit', draft: null, suppressClick: false, zoom: 1 };
+  var drag = null, lastTap = null;
 
   function $(id) { return document.getElementById(id); }
   function on(id, type, fn) {
@@ -26,29 +27,44 @@
   function blockClass(c) {
     return c.weeks === 'odd' ? 'odd' : (c.weeks === 'even' ? 'even' : '');
   }
-  function heightFor(s) { return ((s.dayEnd - s.dayStart) / 60 * 72 + 60); }
+
+  /* 第二页可编辑时间范围：核心区间 + 可隐藏的前后留白 */
+  function viewRange(s) {
+    var before = s.showPad ? (s.padBefore || 0) : 0;
+    var after = s.showPad ? (s.padAfter || 0) : 0;
+    return {
+      start: Math.max(0, s.dayStart - before),
+      end: Math.min(1440, s.dayEnd + after)
+    };
+  }
+  function heightFor(s) {
+    var r = viewRange(s);
+    return (r.end - r.start) * PX_PER_MIN + 60;
+  }
+  function yFor(min, s) { return Engine.minToY(min, viewRange(s).start, PX_PER_MIN); }
+  function minForY(y, s) {
+    return Engine.snapMin(Engine.yToMin(y, viewRange(s).start, PX_PER_MIN, s.snap), s.snap);
+  }
 
   function blockStyle(c, s) {
-    var top = Engine.minToY(c.startMin, s.dayStart, PX_PER_MIN);
-    var h = Math.max(20, (c.endMin - c.startMin) * PX_PER_MIN);
-    return 'top:' + top + 'px;height:' + h + 'px;--course:' + esc(c.color) + ';--tint:' + esc(tint(c.color, .13)) + ';';
+    return 'top:' + yFor(c.startMin, s) + 'px;height:' + Math.max(20, (c.endMin - c.startMin) * PX_PER_MIN) +
+      'px;--course:' + esc(c.color) + ';--tint:' + esc(tint(c.color, .13)) + ';';
   }
   function draftStyle(d, s) {
-    var top = Engine.minToY(d.startMin, s.dayStart, PX_PER_MIN);
-    var h = Math.max(20, (d.endMin - d.startMin) * PX_PER_MIN);
-    return 'top:' + top + 'px;height:' + h + 'px;';
+    return 'top:' + yFor(d.startMin, s) + 'px;height:' + Math.max(20, (d.endMin - d.startMin) * PX_PER_MIN) + 'px;';
   }
   function timeLabel(a, b, loc) {
     return '<strong>' + Engine.minToTime(a) + '</strong>–<strong>' + Engine.minToTime(b) + '</strong>' +
       (loc ? ' · ' + esc(loc) : '');
   }
 
-  /* 5 分钟刻度一次性预渲染：整点加粗并带节点，5/30 分钟淡化 */
+  /* 5 分钟刻度一次性预渲染；留白区刻度更淡 */
   function tickMarkup(s) {
-    var ticks = '', axis = '';
-    for (var m = s.dayStart; m <= s.dayEnd; m += 5) {
-      var y = Engine.minToY(m, s.dayStart, PX_PER_MIN);
+    var r = viewRange(s), ticks = '', axis = '';
+    for (var m = r.start; m <= r.end; m += 5) {
+      var y = Engine.minToY(m, r.start, PX_PER_MIN);
       var cls = m % 60 === 0 ? 'major' : (m % 30 === 0 ? 'mid' : 'minor');
+      if (m < s.dayStart || m > s.dayEnd) cls += ' pad';
       ticks += '<div class="tl-tick ' + cls + '" style="top:' + y + 'px"></div>';
       if (m % 60 === 0) {
         axis += '<div class="tl-node" style="top:' + y + 'px"></div>';
@@ -64,17 +80,18 @@
     var data = Store.load(), s = data.settings;
     tl.style.height = heightFor(s) + 'px';
 
-    var list = Engine.coursesOnDay(state.day, data.courses); // 同表显示：不过滤单双周
+    var list = Engine.coursesOnDay(state.day, data.courses); // 同表显示，不过滤单双周
     var html = list.map(function (c) {
-      return '<div class="tl-block ' + blockClass(c) + '" data-id="' + esc(c.id) + '" style="' + blockStyle(c, s) + '">' +
-        '<div class="tl-handle top" data-h="start"></div>' +
+      return '<div class="tl-block ' + blockClass(c) + (c.locked ? ' locked' : '') +
+        '" data-id="' + esc(c.id) + '" style="' + blockStyle(c, s) + '">' +
+        (c.locked ? '' : '<div class="tl-handle top" data-h="start"></div>') +
         '<div class="tl-edge start"></div>' +
         '<div class="tb-body">' +
           '<div class="tb-name">' + esc(Engine.displayName(c)) + '</div>' +
           '<div class="tb-meta">' + timeLabel(c.startMin, c.endMin, c.location) + '</div>' +
         '</div>' +
         '<div class="tl-edge end"></div>' +
-        '<div class="tl-handle bottom" data-h="end"></div>' +
+        (c.locked ? '' : '<div class="tl-handle bottom" data-h="end"></div>') +
       '</div>';
     }).join('');
 
@@ -91,7 +108,7 @@
     }
 
     var hint = (!list.length && !draftHtml)
-      ? '<div class="tl-empty-hint">按住右侧空白处向下拖动，划出上课时间</div>' : '';
+      ? '<div class="tl-empty-hint">双击空白处划出时间段 · 双指可略微放大</div>' : '';
 
     tl.innerHTML = tickMarkup(s) + '<div class="tl-course-layer">' + hint + html + draftHtml + '</div>';
     renderDayRail();
@@ -113,41 +130,19 @@
     rail.innerHTML = html;
   }
 
-  function renderTable() {
-    var box = $('tableList');
-    if (!box) return;
-    var data = Store.load(), s = data.settings;
-    var html = '';
-    for (var d = 1; d <= s.days; d++) {
-      var list = Engine.coursesOnDay(d, data.courses);
-      var rows = list.map(function (c) {
-        return '<div class="table-row" data-id="' + esc(c.id) + '">' +
-          '<div class="table-time">' + Engine.minToTime(c.startMin) + '<br>' + Engine.minToTime(c.endMin) + '</div>' +
-          '<div class="table-info"><div class="table-name">' + esc(Engine.displayName(c)) + '</div>' +
-          '<div class="table-meta">' + esc(c.location || '地点未填') + '</div></div>' +
-        '</div>';
-      }).join('');
-      if (!rows) rows = '<div class="table-empty">这一天还没有课程，切到时间轴拖一个时间段</div>';
-      html += '<section class="table-section">' +
-        '<div class="table-day"><h3>' + Engine.WEEK_NAMES[d] + '</h3>' +
-        '<button type="button" data-table-day="' + d + '">在时间轴编辑</button></div>' + rows + '</section>';
-    }
-    box.innerHTML = html;
-  }
-
   function renderWeekView() {
     var grid = $('weekGrid');
     if (!grid) return;
-    var data = Store.load(), s = data.settings;
+    var data = Store.load(), s = data.settings, r = viewRange(s);
     grid.innerHTML = '';
-    grid.style.height = ((s.dayEnd - s.dayStart) / 60 * 72 + 34) + 'px';
+    grid.style.height = ((r.end - r.start) * PX_PER_MIN + 34) + 'px';
 
     var timeCol = document.createElement('div');
     timeCol.className = 'week-time-col';
     var labels = '';
-    for (var m = s.dayStart; m <= s.dayEnd; m += 60) {
-      var y = Engine.minToY(m, s.dayStart, PX_PER_MIN) + 34;
-      labels += '<div class="wt" style="top:' + y + 'px">' + Engine.minToTime(m) + '</div>';
+    for (var m = r.start; m <= r.end; m += 60) {
+      labels += '<div class="wt" style="top:' + (Engine.minToY(m, r.start, PX_PER_MIN) + 34) + 'px">' +
+        Engine.minToTime(m) + '</div>';
     }
     timeCol.innerHTML = labels;
     grid.appendChild(timeCol);
@@ -157,16 +152,17 @@
       var col = document.createElement('div');
       col.className = 'week-day-col';
       var lines = '';
-      for (var mm = s.dayStart; mm <= s.dayEnd; mm += 5) {
-        var yy = Engine.minToY(mm, s.dayStart, PX_PER_MIN) + 34;
+      for (var mm = r.start; mm <= r.end; mm += 5) {
+        var yy = Engine.minToY(mm, r.start, PX_PER_MIN) + 34;
         var op = mm % 60 === 0 ? '.9' : (mm % 30 === 0 ? '.6' : '.35');
         lines += '<div class="wk-tick" style="top:' + yy + 'px;opacity:' + op + '"></div>';
       }
-      col.innerHTML = '<div class="week-day-head' + (d === today ? ' today' : '') + '">' + Engine.WEEK_NAMES[d] + '</div>' + lines;
+      col.innerHTML = '<div class="week-day-head' + (d === today ? ' today' : '') + '">' +
+        Engine.WEEK_NAMES[d] + '</div>' + lines;
       Engine.coursesOnDay(d, data.courses).forEach(function (c) {
         var b = document.createElement('div');
-        b.className = 'wk-block ' + blockClass(c);
-        b.style.cssText = 'top:' + (34 + Engine.minToY(c.startMin, s.dayStart, PX_PER_MIN)) + 'px;height:' +
+        b.className = 'wk-block ' + blockClass(c) + (c.locked ? ' locked' : '');
+        b.style.cssText = 'top:' + (34 + yFor(c.startMin, s)) + 'px;height:' +
           Math.max(18, (c.endMin - c.startMin) * PX_PER_MIN) + 'px;--course:' + esc(c.color) +
           ';--tint:' + esc(tint(c.color, .13)) + ';';
         b.innerHTML = '<b>' + esc(Engine.displayName(c)) + '</b><br>' + Engine.minToTime(c.startMin);
@@ -177,35 +173,30 @@
   }
 
   function setView(view) {
-    if (['edit', 'table', 'week'].indexOf(view) < 0) return;
+    if (['edit', 'week'].indexOf(view) < 0) return;
     state.view = view;
-    var edit = $('editView'), table = $('tableView'), week = $('weekView');
+    lastTap = null;
+    var edit = $('editView'), week = $('weekView');
     if (edit) edit.style.display = view === 'edit' ? '' : 'none';
-    if (table) table.style.display = view === 'table' ? '' : 'none';
     if (week) week.style.display = view === 'week' ? '' : 'none';
     document.querySelectorAll('.mode-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-view') === view);
     });
-    if (view === 'edit') renderTimeline();
-    else if (view === 'table') renderTable();
-    else renderWeekView();
+    if (view === 'edit') renderTimeline(); else renderWeekView();
   }
 
   function setDay(day) {
     var s = Store.load().settings;
     var d = clamp(Number(day) || 1, 1, s.days);
-    if (d !== state.day && state.draft) state.draft = null;
+    if (d !== state.day) { state.draft = null; lastTap = null; }
     state.day = d;
-    if (state.view === 'edit') renderTimeline();
-    else if (state.view === 'table') renderTable();
+    if (state.view === 'edit') renderTimeline(); else renderWeekView();
   }
 
   function jumpTo(min) {
     var el = $('timelineScroll');
     if (!el) return;
-    var s = Store.load().settings;
-    var y = Engine.minToY(min, s.dayStart, PX_PER_MIN);
-    el.scrollTop = Math.max(0, y - 80);
+    el.scrollTop = Math.max(0, yFor(min, Store.load().settings) - 80);
   }
 
   function openDraft() {
@@ -215,10 +206,10 @@
   }
   function clearDraft() {
     state.draft = null;
+    lastTap = null;
     if (state.view === 'edit') renderTimeline();
   }
 
-  /* ---------- 拖拽：先划区间，再录课程 ---------- */
   function findCourse(id) {
     var list = Store.load().courses;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -230,12 +221,13 @@
     return null;
   }
 
+  /* ---------- 手势 ---------- */
   function pointerDown(e) {
     var tl = $('timeline');
     if (!tl || e.button > 0) return;
-    var s = Store.load().settings;
+    if (e.target.closest('.draft-enter')) return; // 交给 click 单次点击处理
 
-    if (e.target.closest('.draft-enter')) return; // 交给 click 处理
+    var s = Store.load().settings;
     var handle = e.target.closest('.tl-handle');
     var draftEl = e.target.closest('.tl-draft');
     var blockEl = e.target.closest('.tl-block');
@@ -246,7 +238,7 @@
       var isDraft = !!draftEl;
       var id = blockEl ? blockEl.getAttribute('data-id') : null;
       var course = isDraft ? null : findCourse(id);
-      if (!isDraft && !course) return;
+      if (!isDraft && (!course || course.locked)) return;
       var which = handle.getAttribute('data-h');
       var orig = which === 'start'
         ? (isDraft ? state.draft.startMin : course.startMin)
@@ -260,35 +252,18 @@
       return;
     }
 
-    if (blockEl || draftEl) return; // 点块由 click 打开录入
-
-    // 空白处按下：开始划定新区间
-    e.preventDefault();
-    var rect = tl.getBoundingClientRect();
-    var startMin = clamp(Engine.snapMin(Engine.yToMin(e.clientY - rect.top, s.dayStart, PX_PER_MIN, s.snap), s.snap), s.dayStart, s.dayEnd);
+    // 其余区域：单击/拖动都交给系统滚动；只有双击才进入编辑
     drag = {
-      type: 'create', startMin: startMin, startY: e.clientY, lastDy: 0,
-      pointerId: e.pointerId, s: s, moved: false, raf: 0
+      type: blockEl ? 'courseTap' : (draftEl ? 'draftTap' : 'emptyTap'),
+      id: blockEl ? blockEl.getAttribute('data-id') : null,
+      target: e.target, startY: e.clientY, pointerId: e.pointerId, s: s, moved: false
     };
-    state.draft = null;
-    renderTimeline();
-    try { tl.setPointerCapture(e.pointerId); } catch (err) {}
   }
 
   function applyDrag(dy) {
     if (!drag) return;
     var s = drag.s;
     var delta = Math.round(dy / PX_PER_MIN / s.snap) * s.snap;
-
-    if (drag.type === 'create') {
-      var cur = clamp(drag.startMin + delta, s.dayStart, s.dayEnd);
-      var a = Math.min(drag.startMin, cur), b = Math.max(drag.startMin, cur);
-      if (b - a < 15) b = Math.min(s.dayEnd, a + 15);
-      if (b - a < 15) a = Math.max(s.dayStart, b - 15);
-      state.draft = { day: state.day, startMin: a, endMin: b };
-      updateDraftDom(s);
-      return;
-    }
 
     if (drag.type === 'draft') {
       if (!state.draft) return;
@@ -300,9 +275,8 @@
       return;
     }
 
-    // 已有课程的三角标：拖动时只改 DOM，松手才落盘，减少写入
     var c = findCourse(drag.id);
-    if (!c) return;
+    if (!c || c.locked) return;
     var v = clamp(drag.orig + delta, s.dayStart, s.dayEnd);
     if (drag.which === 'start') v = Math.min(v, c.endMin - 15);
     else v = Math.max(v, c.startMin + 15);
@@ -328,8 +302,9 @@
   function pointerMove(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
     var dy = e.clientY - drag.startY;
+    if (Math.abs(dy) > 8) drag.moved = true;
+    if (drag.type !== 'course' && drag.type !== 'draft') return;
     drag.lastDy = dy;
-    if (Math.abs(dy) > 2) drag.moved = true;
     if (drag.raf) return;
     drag.raf = global.requestAnimationFrame(function () {
       drag.raf = 0;
@@ -337,67 +312,87 @@
     });
   }
 
+  function handleTap(d) {
+    var now = Date.now();
+    var isDouble = lastTap && now - lastTap.time < 340 &&
+      Math.abs(d.startY - lastTap.y) < 26 && lastTap.kind === d.type;
+    if (!isDouble) {
+      lastTap = { time: now, y: d.startY, kind: d.type };
+      return;
+    }
+    lastTap = null;
+
+    if (d.type === 'emptyTap') {
+      var tl = $('timeline');
+      if (!tl) return;
+      var rect = tl.getBoundingClientRect();
+      var raw = minForY(d.startY - rect.top, d.s);
+      var min = clamp(raw, d.s.dayStart, d.s.dayEnd);
+      state.draft = {
+        day: state.day,
+        startMin: min,
+        endMin: Math.min(d.s.dayEnd, min + d.s.defaultDuration)
+      };
+      renderTimeline();
+      if (global.App) App.toast('已划出时间段，拖动三角标可微调');
+      return;
+    }
+
+    if (d.type === 'courseTap') {
+      var c = findCourse(d.id);
+      if (!c) return;
+      if (c.locked) {
+        Store.updateCourse(c.id, { locked: false });
+        renderTimeline();
+        if (global.App) App.toast('已解锁，再次双击可编辑');
+      } else if (global.App) {
+        App.openCourseSheet(c, c.day, c.startMin);
+      }
+      return;
+    }
+
+    if (d.type === 'draftTap') openDraft();
+  }
+
   function pointerUp(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
     var tl = $('timeline');
-    if (drag.raf) {
-      global.cancelAnimationFrame && global.cancelAnimationFrame(drag.raf);
-      applyDrag(drag.lastDy);
-    }
-    try { tl && tl.releasePointerCapture(e.pointerId); } catch (err) {}
 
-    var s = drag.s;
-    if (drag.type === 'create') {
-      if (!drag.moved) {
-        state.draft = {
-          day: state.day,
-          startMin: drag.startMin,
-          endMin: Math.min(s.dayEnd, drag.startMin + s.defaultDuration)
-        };
+    if (e.type === 'pointercancel') {
+      if (drag.type === 'course' || drag.type === 'draft') renderTimeline();
+      drag = null;
+      return;
+    }
+
+    if (drag.type === 'course' || drag.type === 'draft') {
+      if (drag.raf) {
+        global.cancelAnimationFrame && global.cancelAnimationFrame(drag.raf);
+        applyDrag(drag.lastDy);
       }
-      renderTimeline();
-    } else if (drag.type === 'draft') {
-      renderTimeline();
-    } else {
-      if (drag.pendingVal != null) {
+      try { tl && tl.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (drag.type === 'course' && drag.pendingVal != null) {
         Store.updateCourse(drag.id, drag.which === 'start'
           ? { startMin: drag.pendingVal } : { endMin: drag.pendingVal });
       }
+      var wasDrag = drag.moved;
+      drag = null;
       renderTimeline();
       if (global.App) App.renderHome();
+      if (wasDrag) {
+        state.suppressClick = true;
+        setTimeout(function () { state.suppressClick = false; }, 120);
+      }
+      return;
     }
 
-    var wasDrag = drag.moved;
+    var tap = drag;
     drag = null;
-    if (wasDrag) {
-      state.suppressClick = true;
-      setTimeout(function () { state.suppressClick = false; }, 120);
-    }
+    handleTap(tap);
   }
 
   function timelineClick(e) {
     if (state.suppressClick) return;
-    if (e.target.closest('.draft-enter') || e.target.closest('.tl-draft')) {
-      openDraft();
-      return;
-    }
-    var block = e.target.closest('.tl-block');
-    if (!block || e.target.closest('.tl-handle')) return;
-    var c = findCourse(block.getAttribute('data-id'));
-    if (c && global.App) App.openCourseSheet(c, c.day, c.startMin);
-  }
-
-  function tableClick(e) {
-    var go = e.target.closest('[data-table-day]');
-    if (go) {
-      setDay(Number(go.getAttribute('data-table-day')));
-      setView('edit');
-      return;
-    }
-    var row = e.target.closest('.table-row');
-    if (!row) return;
-    var c = findCourse(row.getAttribute('data-id'));
-    if (c && global.App) App.openCourseSheet(c, c.day, c.startMin);
+    if (e.target.closest('.draft-enter')) openDraft();
   }
 
   function dayRailClick(e) {
@@ -412,9 +407,8 @@
       Store.update(function (data) { data.settings.days = next; });
       state.day = next;
       state.draft = null;
+      lastTap = null;
       renderTimeline();
-      renderTable();
-      renderWeekView();
       if (global.App) App.toast('已新增' + Engine.WEEK_NAMES[next]);
       return;
     }
@@ -427,7 +421,7 @@
     if (b) setView(b.getAttribute('data-view'));
   }
 
-  /* 边缘阻尼回弹：只在触顶/触底时接管，正常滚动仍交给系统惯性 */
+  /* 边缘阻尼回弹 */
   function bindElastic(scrollerId, innerId) {
     var scroller = $(scrollerId), inner = $(innerId);
     if (!scroller || !inner || scroller.dataset.elastic) return;
@@ -444,7 +438,7 @@
     }, { passive: true });
 
     scroller.addEventListener('touchmove', function (e) {
-      if (!active) return;
+      if (!active || e.touches.length !== 1) return;
       var dy = e.touches[0].clientY - startY;
       var over = 0;
       if (atTop && dy > 0) over = Math.min(72, dy * .28);
@@ -466,6 +460,58 @@
     scroller.addEventListener('touchcancel', release, { passive: true });
   }
 
+  /* 双指微放大：1.0 ~ 1.6 倍，通过改变像素比例重绘，避免 transform 影响滚动 */
+  function touchDist(t0, t1) {
+    var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function setZoom(z) {
+    var s = Store.load().settings;
+    var scroller = $('timelineScroll');
+    var centerMin = scroller ? minForY(scroller.scrollTop + scroller.clientHeight / 2, s) : null;
+    var next = clamp(z, 1, 1.6);
+    if (Math.abs(next - state.zoom) < .01) return;
+    state.zoom = next;
+    PX_PER_MIN = BASE_PX * next;
+    renderTimeline();
+    if (centerMin != null && scroller) {
+      scroller.scrollTop = Math.max(0, yFor(centerMin, s) - scroller.clientHeight / 2);
+    }
+    var hint = $('jumpHint');
+    if (hint) hint.textContent = '双击编辑 · 双指放大 ' + Math.round(next * 100) + '%';
+  }
+  function bindPinch(scrollerId) {
+    var scroller = $(scrollerId);
+    if (!scroller || scroller.dataset.pinch) return;
+    scroller.dataset.pinch = '1';
+    var startDist = 0, startZoom = 1, active = false, raf = 0, target = 1;
+
+    scroller.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 2) return;
+      active = true;
+      startDist = touchDist(e.touches[0], e.touches[1]) || 1;
+      startZoom = state.zoom;
+      target = startZoom;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    scroller.addEventListener('touchmove', function (e) {
+      if (!active || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      target = clamp(startZoom * touchDist(e.touches[0], e.touches[1]) / startDist, 1, 1.6);
+      if (raf) return;
+      raf = global.requestAnimationFrame(function () { raf = 0; setZoom(target); });
+    }, { passive: false });
+
+    function end(e) {
+      if (!active || e.touches.length >= 2) return;
+      active = false;
+      if (raf) { global.cancelAnimationFrame && global.cancelAnimationFrame(raf); raf = 0; }
+    }
+    scroller.addEventListener('touchend', end, { passive: true });
+    scroller.addEventListener('touchcancel', end, { passive: true });
+  }
+
   function bind() {
     var tl = $('timeline');
     if (tl) {
@@ -477,7 +523,6 @@
     }
     on('dayRail', 'click', dayRailClick);
     on('modeSwitch', 'click', modeClick);
-    on('tableList', 'click', tableClick);
     on('btnJumpNow', 'click', function () {
       var now = new Date();
       var min = now.getHours() * 60 + now.getMinutes();
@@ -491,6 +536,7 @@
     });
     bindElastic('timelineScroll', 'timeline');
     bindElastic('weekScroll', 'weekGrid');
+    bindPinch('timelineScroll');
   }
 
   global.Timeline = {
@@ -498,9 +544,7 @@
     render: function () {
       var s = Store.load().settings;
       if (state.day > s.days) state.day = s.days;
-      if (state.view === 'edit') renderTimeline();
-      else if (state.view === 'table') renderTable();
-      else renderWeekView();
+      if (state.view === 'edit') renderTimeline(); else renderWeekView();
     },
     setView: setView,
     setDay: setDay,
@@ -508,7 +552,6 @@
     clearDraft: clearDraft,
     openDraft: openDraft,
     renderTimeline: renderTimeline,
-    renderTable: renderTable,
     renderWeekView: renderWeekView,
     state: state
   };
