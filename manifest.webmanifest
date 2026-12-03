@@ -1,13 +1,13 @@
 {
-  "name": "下节课 - 大学生课表提醒",
+  "name": "下节课",
   "short_name": "下节课",
-  "description": "打开就看到下节课的时间和地点，左右滑查看完整课表",
+  "description": "打开就看到下节课的时间和地点",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f5f6fa",
-  "theme_color": "#5b6cff",
+  "background_color": "#f7f7f4",
+  "theme_color": "#f7f7f4",
   "lang": "zh-CN",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
