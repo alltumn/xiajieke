@@ -58,7 +58,7 @@
     var base = defaultData();
     if (!d || typeof d !== 'object') return base;
     var s = Object.assign({}, base.settings, d.settings || {});
-    s.days = [5, 6, 7].indexOf(Number(s.days)) >= 0 ? Number(s.days) : 5;
+    s.days = Math.min(7, Math.max(1, Math.round(Number(s.days) || 5)));
     s.dayStart = clampMin(s.dayStart, 0, 1380, 420);
     s.dayEnd = clampMin(s.dayEnd, s.dayStart + 60, 1440, 1320);
     s.totalWeeks = clampMin(s.totalWeeks, 1, 60, 20);

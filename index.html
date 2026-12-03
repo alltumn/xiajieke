@@ -15,34 +15,17 @@
 </head>
 <body data-page="home">
 
-<div class="topbar">
-  <div class="brand"><span class="brand-mark">下</span><span class="brand-text">下节课</span></div>
-  <button class="icon-btn" id="btnSettings" aria-label="设置">
-    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.54 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.54a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.46 9v.09A1.7 1.7 0 0 0 21 10.1h.09a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg>
-  </button>
-</div>
-
-<!-- iOS Safari 打开时的醒目提示：主屏幕图标有独立存储 -->
-<div class="standalone-warn" id="standaloneWarn" hidden>
-  <span class="sw-icon">!</span>
-  <div class="sw-body">
-    <div class="sw-title">建议先添加到主屏幕</div>
-    <div class="sw-text">你现在是在浏览器里打开。iPhone 上浏览器和主屏幕图标的存储是分开的——在浏览器里录入的课表，添加到主屏幕后看不到。请先点底部「分享」→「添加到主屏幕」，再从桌面图标进入录入。</div>
-  </div>
-  <button class="sw-close" id="swClose">不再提示</button>
-</div>
-
 <main id="main">
 
-  <!-- 第一页：下节课（无顶部栏；参考图的绿点提醒 + 大标题 + 白卡结构，不使用背景图） -->
+  <!-- 第一页：下节课；上（日期+标题）中（课程最大）下（时间/地点） -->
   <section class="page active" id="page-home">
     <div class="home-wrap">
       <div class="home-head">
         <div class="home-topline">
-          <span class="home-kicker"><i class="kicker-dot"></i>课程提醒<span class="home-date" id="heroDate"></span></span>
-          <span class="home-cap" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4.5"/><path d="M21 9v6"/></svg>
-          </span>
+          <span class="home-date" id="heroDate"></span>
+          <button class="home-setting" id="btnHomeSettings" type="button" aria-label="设置">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.54 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.54a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.46 9v.09A1.7 1.7 0 0 0 21 10.1h.09a2 2 0 1 1 0-4H21a1.7 1.7 0 0 0-1.6 1z"/></svg>
+          </button>
         </div>
         <h1 class="home-title" id="heroTitle">下节课</h1>
         <div class="context-row">
@@ -53,17 +36,17 @@
 
       <div class="hero-card" id="heroCard">
         <div class="hero-course">
-          <span class="hero-pill" id="heroStatus">下节课</span>
+          <span class="hero-pill" id="heroStatus">课程</span>
           <div class="hero-name" id="heroName">—</div>
           <div class="hero-count" id="heroCount"></div>
         </div>
         <div class="hero-info">
           <div class="hero-field hero-field-time">
-            <span class="hero-field-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span>
+            <span class="hero-field-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span>
             <span><span class="hero-label">时间</span><span class="hero-time" id="heroTime" style="display:block"></span></span>
           </div>
           <div class="hero-field hero-field-place">
-            <span class="hero-field-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+            <span class="hero-field-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
             <span><span class="hero-label">地点</span><span class="hero-place" id="heroPlace" style="display:block"></span></span>
           </div>
         </div>
@@ -83,13 +66,9 @@
         <button class="mode-btn active" data-view="edit">时间轴</button>
         <button class="mode-btn" data-view="week">周视图</button>
       </div>
-      <div class="tutorial-tip" id="tutorialTip" hidden>
-        <div class="tutorial-body">双击空白处划出时间段，再点「录入课程」；双指以手指中心局部放大，点右上角比例可复位。保存后课程会锁定，双击可解锁。</div>
-        <button class="tutorial-close" id="tutorialClose">不再提示</button>
-      </div>
     </div>
 
-    <!-- 编辑模式：左栏日期 + 右侧时间轴 -->
+    <!-- 编辑模式：左栏日期（含加号/垃圾桶） + 右侧时间轴 -->
     <div id="editView">
       <div class="editor-grid">
         <aside class="day-rail" id="dayRail"></aside>
@@ -97,9 +76,9 @@
           <div class="jump-row">
             <span class="jump-label">跳到</span>
             <input type="time" id="jumpTime" class="jump-input" step="300">
-            <button class="jump-btn" id="btnJumpNow">现在</button>
-            <button class="jump-btn" id="btnRange">时间范围</button>
-            <span class="jump-hint" id="jumpHint">双击编辑 · 双指局部放大</span>
+            <button class="jump-btn" id="btnJumpNow" type="button">现在</button>
+            <button class="jump-btn" id="btnRange" type="button">时间范围</button>
+            <button class="jump-btn" id="btnResetZoom" type="button">复位</button>
           </div>
           <div class="timeline-scroll" id="timelineScroll">
             <div class="timeline" id="timeline"></div>

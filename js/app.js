@@ -3,8 +3,6 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var WARN_KEY = 'xjk_hide_warn_v1';
-  var TUTOR_KEY = 'xjk_hide_tutorial_v1';
   var currentPage = 'home';
 
   function esc(s) {
@@ -12,8 +10,6 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
     });
   }
-  function getFlag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }
-  function setFlag(k) { try { localStorage.setItem(k, '1'); } catch (e) {} }
   var toastTimer = null;
   function toast(msg) {
     var t = $('toast');
@@ -95,34 +91,18 @@
       state('下节课', '课程');
       count.textContent = '距离上课 ' + fmtDur(c.startMin - next.nowMin);
     } else {
-      state(next.dayOffset === 1 ? '明天的课' : '接下来的课', '课程');
-      count.textContent = Engine.minToTime(c.startMin) + ' 开始';
+      state('下节课', '课程');
+      count.textContent = (next.dayOffset === 1 ? '明天 ' : '') + Engine.minToTime(c.startMin) + ' 开始';
     }
     renderHeroRail(next, nowMin);
   }
 
-  /* ---------- 顶部栏 / 页面切换 ---------- */
-  function updateTutorial() {
-    var tip = $('tutorialTip');
-    if (tip) tip.hidden = !(currentPage === 'schedule' && !getFlag(TUTOR_KEY));
-  }
-  function layoutForWarn() {
-    var warn = $('standaloneWarn'), main = $('main'), bar = document.querySelector('.topbar');
-    if (!warn || !main) return;
-    if (warn.hidden) {
-      main.style.top = currentPage === 'home' ? '0px' : 'var(--topbar-h)';
-      return;
-    }
-    var base = currentPage === 'home' ? 0 : ((bar && bar.offsetHeight) || 52);
-    main.style.top = 'calc(' + base + 'px + ' + warn.offsetHeight + 'px)';
-  }
+  /* ---------- 页面切换 ---------- */
   function switchPage(name) {
     currentPage = name;
     document.body.setAttribute('data-page', name);
     document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('active', p.id === 'page-' + name); });
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-page') === name); });
-    updateTutorial();
-    layoutForWarn();
     if (name === 'schedule' && global.Timeline) Timeline.render();
     if (name === 'home') renderHome();
     try { window.scrollTo && window.scrollTo(0, 0); } catch (e) {}
@@ -383,19 +363,30 @@
     }
   }
 
-  /* ---------- 设置：仅数据备份 + 联系开发者 ---------- */
+  /* ---------- 设置：使用提示 + 存储说明 + 数据备份 + 联系开发者 ---------- */
   function openSettings() {
     var html =
+      '<div class="group-title">使用提示</div>' +
+      '<p class="group-hint">' +
+        '• 课表页单击/拖动只滚动，<b>双击空白处</b>划出时间段，再点「录入课程」。<br>' +
+        '• 课程保存后自动锁定，<b>双击解锁</b>；双击日期或课程可选中，点左栏垃圾桶删除。<br>' +
+        '• 双指以手指中心<b>局部放大</b>，点「复位」恢复原始比例；拖到顶/底有阻尼回弹。<br>' +
+        '• 首页「第几周」可点开改当前周；课表页「时间范围」可改起止时间。<br>' +
+        '• 周视图每个课程块显示课程名、完整起止时间与地点。' +
+      '</p>' +
+      '<div class="group-title">存储说明</div>' +
+      '<p class="group-hint">' +
+        '当前入口：' + (isStandalone() ? '主屏幕图标（独立存储）' : '浏览器') + '。所有数据只存本机，不上传服务器。' +
+        (isIOS() && !isStandalone()
+          ? '<br><b style="color:#b45309">你正在浏览器里。iPhone 上浏览器与主屏幕图标的存储是分开的：这里录入的课表，添加到主屏幕后看不到。请先「分享 → 添加到主屏幕」，再从桌面图标进入录入。</b>'
+          : (isIOS() ? '<br>如需换设备或换入口，请先导出密钥再导入。' : '')) +
+      '</p>' +
       '<div class="group-title">数据备份</div>' +
       '<button class="secondary-btn" id="setExport">导出密钥</button>' +
       '<button class="secondary-btn" id="setImport">导入密钥</button>' +
       '<p class="group-hint" style="margin-top:12px">密钥文件就是你课表的备份。换设备、换入口或清除数据前，请先导出保存；到新入口再用「导入密钥」恢复。</p>' +
       '<div class="group-title">联系开发者</div>' +
-      '<a class="secondary-btn mail-btn" href="mailto:2515633656@qq.com">QQ邮箱 2515633656</a>' +
-      '<p class="group-hint" style="margin-top:12px">' +
-        '当前入口：' + (isStandalone() ? '主屏幕图标（独立存储）' : '浏览器') + '。所有数据只存本机，不上传服务器。' +
-        (isIOS() && !isStandalone() ? '<b style="color:#b45309">你正在浏览器里，这里的课表不会出现在主屏幕图标中。</b> ' : '') +
-      '</p>';
+      '<a class="secondary-btn mail-btn" href="mailto:2515633656@qq.com">QQ邮箱 2515633656</a>';
     openSheet('设置', html);
 
     $('setExport').addEventListener('click', function () {
@@ -445,33 +436,16 @@
     return /iPad|iPhone|iPod/.test(ua) ||
       (ua.indexOf('Mac') >= 0 && global.navigator && global.navigator.maxTouchPoints > 1);
   }
-  function checkStandaloneWarn() {
-    var warn = $('standaloneWarn');
-    if (!warn) return;
-    warn.hidden = getFlag(WARN_KEY) || !(isIOS() && !isStandalone());
-    layoutForWarn();
-  }
-
   /* ---------- 绑定 ---------- */
   function bind() {
     document.querySelectorAll('.tab').forEach(function (t) {
       t.addEventListener('click', function () { switchPage(t.getAttribute('data-page')); });
     });
-    $('btnSettings').addEventListener('click', openSettings);
-    $('sheetClose').addEventListener('click', closeSheet);
-    $('sheetMask').addEventListener('click', function (e) { if (e.target === $('sheetMask')) closeSheet(); });
-    $('chipWeek').addEventListener('click', openWeekSheet);
+    on('btnHomeSettings', 'click', openSettings);
+    on('sheetClose', 'click', closeSheet);
+    on('sheetMask', 'click', function (e) { if (e.target === $('sheetMask')) closeSheet(); });
+    on('chipWeek', 'click', openWeekSheet);
     on('btnRange', 'click', openRangeSheet);
-    on('tutorialClose', 'click', function () { setFlag(TUTOR_KEY); updateTutorial(); });
-
-    var swClose = $('swClose');
-    if (swClose) swClose.addEventListener('click', function () {
-      setFlag(WARN_KEY);
-      $('standaloneWarn').hidden = true;
-      layoutForWarn();
-      toast('以后不再提示');
-    });
-    global.addEventListener && global.addEventListener('resize', layoutForWarn);
     if (global.Timeline) Timeline.bind();
   }
   function on(id, type, fn) {
@@ -482,8 +456,6 @@
   function init() {
     document.body.setAttribute('data-page', currentPage);
     bind();
-    checkStandaloneWarn();
-    updateTutorial();
     renderHome();
     setInterval(renderHome, 30000);
   }

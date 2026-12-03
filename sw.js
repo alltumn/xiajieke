@@ -1,5 +1,5 @@
 /* Service Worker：离线缓存，网络优先 */
-var CACHE = 'xjk-v8';
+var CACHE = 'xjk-v9';
 var ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './js/store.js', './js/engine.js', './js/courses.js', './js/timeline.js', './js/app.js',

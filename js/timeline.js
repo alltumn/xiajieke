@@ -4,8 +4,11 @@
 
   var BASE_PX = 1.2;              // 72px / 小时
   var PX_PER_MIN = BASE_PX;       // 受双指缩放影响，1.0 ~ 1.6 倍
-  var state = { day: 1, view: 'edit', draft: null, suppressClick: false, zoom: 1, pinch: false };
-  var drag = null, lastTap = null;
+  var state = {
+    day: 1, view: 'edit', draft: null, suppressClick: false,
+    zoom: 1, pinch: false, selected: null   // selected: {type:'day'|'course', id}
+  };
+  var drag = null, lastTap = null, lastDayTap = null;
 
   function $(id) { return document.getElementById(id); }
   function on(id, type, fn) {
@@ -83,7 +86,8 @@
 
     var list = Engine.coursesOnDay(state.day, data.courses); // 同表显示，不过滤单双周
     var html = list.map(function (c) {
-      return '<div class="tl-block ' + blockClass(c) + (c.locked ? ' locked' : '') +
+      var sel = state.selected && state.selected.type === 'course' && state.selected.id === c.id;
+      return '<div class="tl-block ' + blockClass(c) + (c.locked ? ' locked' : '') + (sel ? ' selected' : '') +
         '" data-id="' + esc(c.id) + '" style="' + blockStyle(c, s) + '">' +
         (c.locked ? '' : '<div class="tl-handle top" data-h="start"></div>') +
         '<div class="tl-edge start"></div>' +
@@ -123,11 +127,18 @@
     var html = '';
     for (var d = 1; d <= s.days; d++) {
       var count = Engine.coursesOnDay(d, data.courses).length;
-      html += '<button class="day-rail-btn' + (d === state.day ? ' active' : '') + (d === today ? ' today' : '') +
+      var sel = state.selected && state.selected.type === 'day' && state.selected.id === d;
+      html += '<button class="day-rail-btn' + (d === state.day ? ' active' : '') +
+        (d === today ? ' today' : '') + (sel ? ' selected' : '') +
         '" data-day="' + d + '" type="button">' + Engine.WEEK_NAMES[d].replace('周', '') +
         (count ? '<span class="rail-count">' + count + '</span>' : '') + '</button>';
     }
-    html += '<button class="day-rail-add" data-act="add" type="button" aria-label="新增一天">+</button>';
+    html += '<div class="rail-actions">' +
+      '<button class="day-rail-add" data-act="add" type="button" aria-label="新增一天">+</button>' +
+      '<button class="day-rail-trash" data-act="trash" type="button" aria-label="删除选中项" title="删除选中项"' +
+      (state.selected ? '' : ' disabled') + '>' +
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>' +
+      '</button></div>';
     rail.innerHTML = html;
   }
 
@@ -323,6 +334,10 @@
       Math.abs(d.startY - lastTap.y) < 26 && lastTap.kind === d.type;
     if (!isDouble) {
       lastTap = { time: now, y: d.startY, kind: d.type };
+      if (d.type === 'courseTap') {
+        state.selected = { type: 'course', id: d.id };
+        renderTimeline();
+      }
       return;
     }
     lastTap = null;
@@ -346,11 +361,13 @@
     if (d.type === 'courseTap') {
       var c = findCourse(d.id);
       if (!c) return;
+      state.selected = { type: 'course', id: c.id };
       if (c.locked) {
         Store.updateCourse(c.id, { locked: false });
         renderTimeline();
-        if (global.App) App.toast('已解锁，再次双击可编辑');
+        if (global.App) App.toast('已解锁并选中，再次双击可编辑');
       } else if (global.App) {
+        renderTimeline();
         App.openCourseSheet(c, c.day, c.startMin);
       }
       return;
@@ -401,6 +418,40 @@
     if (e.target.closest('.draft-enter')) openDraft();
   }
 
+  /* 选中课程或日期后，点左栏垃圾桶删除（日期会连同该天课程一起删） */
+  function deleteSelected() {
+    var sel = state.selected;
+    if (!sel) return;
+    if (sel.type === 'course') {
+      var c = findCourse(sel.id);
+      if (!c) { state.selected = null; renderTimeline(); return; }
+      if (global.confirm && !confirm('确定删除「' + c.name + '」？')) return;
+      Store.removeCourse(sel.id);
+      state.selected = null;
+      if (state.draft && state.draft.day === c.day) state.draft = null;
+      renderTimeline();
+      if (global.App) { App.renderHome(); App.toast('已删除课程'); }
+      return;
+    }
+
+    var s = Store.load().settings;
+    if (s.days <= 1) { if (global.App) App.toast('至少保留一天'); return; }
+    var day = Number(sel.id);
+    if (global.confirm && !confirm('删除' + Engine.WEEK_NAMES[day] + '及该天所有课程？')) return;
+    Store.update(function (d) {
+      d.settings.days = Math.max(1, d.settings.days - 1);
+      d.courses = d.courses.filter(function (x) { return Number(x.day) !== day; });
+      d.courses.forEach(function (x) { if (Number(x.day) > day) x.day = Number(x.day) - 1; });
+    });
+    state.selected = null;
+    state.draft = null;
+    state.day = Math.min(state.day, s.days - 1);
+    lastTap = null;
+    lastDayTap = null;
+    renderTimeline();
+    if (global.App) { App.renderHome(); App.toast('已删除' + Engine.WEEK_NAMES[day]); }
+  }
+
   function dayRailClick(e) {
     var add = e.target.closest('[data-act="add"]');
     if (add) {
@@ -413,13 +464,27 @@
       Store.update(function (data) { data.settings.days = next; });
       state.day = next;
       state.draft = null;
+      state.selected = null;
       lastTap = null;
+      lastDayTap = null;
       renderTimeline();
       if (global.App) App.toast('已新增' + Engine.WEEK_NAMES[next]);
       return;
     }
+    if (e.target.closest('[data-act="trash"]')) { deleteSelected(); return; }
     var btn = e.target.closest('.day-rail-btn');
-    if (btn) setDay(Number(btn.getAttribute('data-day')));
+    if (!btn) return;
+    var day = Number(btn.getAttribute('data-day'));
+    var now = Date.now();
+    if (lastDayTap && lastDayTap.day === day && now - lastDayTap.time < 340) {
+      lastDayTap = null;
+      state.selected = { type: 'day', id: day };
+      renderTimeline();
+      if (global.App) App.toast('已选中' + Engine.WEEK_NAMES[day] + '，点垃圾桶删除');
+      return;
+    }
+    lastDayTap = { time: now, day: day };
+    setDay(day);
   }
 
   function modeClick(e) {
@@ -466,18 +531,12 @@
     scroller.addEventListener('touchcancel', release, { passive: true });
   }
 
-  /* 双指局部放大：像相册一样，以两指中点为锚点，手指下的时间位置保持不动 */
+  /* 双指局部放大：触摸过程只改 transform（GPU 合成，不重绘 DOM），松手一次性重绘并校正滚动 */
   function touchDist(t0, t1) {
     var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
     return Math.sqrt(dx * dx + dy * dy);
   }
   function touchMidY(t0, t1) { return (t0.clientY + t1.clientY) / 2; }
-  function updateZoomHint() {
-    var hint = $('jumpHint');
-    if (hint) hint.textContent = state.zoom > 1.01
-      ? '局部放大 ' + Math.round(state.zoom * 100) + '% · 点此复位'
-      : '双击编辑 · 双指局部放大';
-  }
   function setZoom(z, anchorMin, anchorClientY) {
     var s = Store.load().settings;
     var scroller = $('timelineScroll');
@@ -496,7 +555,6 @@
       var localY = anchorClientY != null && rect ? anchorClientY - rect.top : 0;
       scroller.scrollTop = Math.max(0, yFor(anchorMin, s) - localY);
     }
-    updateZoomHint();
   }
   function resetZoom() {
     if (state.zoom <= 1.01) return;
@@ -507,7 +565,19 @@
     var scroller = $(scrollerId);
     if (!scroller || scroller.dataset.pinch) return;
     scroller.dataset.pinch = '1';
-    var startDist = 0, startZoom = 1, active = false, raf = 0, target = 1, midY = 0;
+    var startDist = 1, startZoom = 1, active = false, target = 1, midY = 0;
+
+    function originFor() {
+      var rect = scroller.getBoundingClientRect();
+      return scroller.scrollTop + midY - (rect ? rect.top : 0);
+    }
+    function preview(scale) {
+      var inner = $('timeline');
+      if (!inner) return;
+      inner.classList.remove('elastic-release');
+      inner.style.transformOrigin = '50% ' + originFor() + 'px';
+      inner.style.transform = 'scale(' + scale + ')';
+    }
 
     scroller.addEventListener('touchstart', function (e) {
       if (e.touches.length !== 2) return;
@@ -519,6 +589,7 @@
       startZoom = state.zoom;
       target = startZoom;
       midY = touchMidY(e.touches[0], e.touches[1]);
+      preview(startZoom);
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
 
@@ -527,24 +598,20 @@
       if (e.cancelable) e.preventDefault();
       midY = touchMidY(e.touches[0], e.touches[1]);
       target = clamp(startZoom * touchDist(e.touches[0], e.touches[1]) / startDist, 1, 1.6);
-      if (raf) return;
-      raf = global.requestAnimationFrame(function () {
-        raf = 0;
-        var sc = $(scrollerId);
-        var s = Store.load().settings;
-        if (!sc || Math.abs(target - state.zoom) < .005) return;
-        var rect = sc.getBoundingClientRect();
-        var anchorMin = Engine.yToMin(sc.scrollTop + (midY - (rect ? rect.top : 0)),
-          viewRange(s).start, PX_PER_MIN, s.snap); // 用放大前的比例定位手指下的时刻
-        setZoom(target, anchorMin, midY);
-      });
+      preview(target); // 只做合成层变换，逐帧无痛
     }, { passive: false });
 
     function end(e) {
       if (!active || e.touches.length >= 2) return;
       active = false;
+      var s = Store.load().settings;
+      var rect = scroller.getBoundingClientRect();
+      // 布局坐标仍是缩放前的比例，据此定位手指下的时刻
+      var anchorMin = Engine.yToMin(originFor(), viewRange(s).start, PX_PER_MIN, s.snap);
+      var inner = $('timeline');
+      if (inner) { inner.style.transform = ''; inner.style.transformOrigin = ''; }
       state.pinch = false;
-      if (raf) { global.cancelAnimationFrame && global.cancelAnimationFrame(raf); raf = 0; }
+      setZoom(target, anchorMin, midY);
     }
     scroller.addEventListener('touchend', end, { passive: true });
     scroller.addEventListener('touchcancel', end, { passive: true });
@@ -575,7 +642,7 @@
     bindElastic('timelineScroll', 'timeline');
     bindElastic('weekScroll', 'weekGrid');
     bindPinch('timelineScroll');
-    on('jumpHint', 'click', resetZoom);
+    on('btnResetZoom', 'click', resetZoom);
   }
 
   global.Timeline = {
