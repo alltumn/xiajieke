@@ -4,7 +4,7 @@
 
   var BASE_PX = 1.2;              // 72px / 小时
   var PX_PER_MIN = BASE_PX;       // 受双指缩放影响，1.0 ~ 1.6 倍
-  var state = { day: 1, view: 'edit', draft: null, suppressClick: false, zoom: 1 };
+  var state = { day: 1, view: 'edit', draft: null, suppressClick: false, zoom: 1, pinch: false };
   var drag = null, lastTap = null;
 
   function $(id) { return document.getElementById(id); }
@@ -48,7 +48,8 @@
 
   function blockStyle(c, s) {
     return 'top:' + yFor(c.startMin, s) + 'px;height:' + Math.max(20, (c.endMin - c.startMin) * PX_PER_MIN) +
-      'px;--course:' + esc(c.color) + ';--tint:' + esc(tint(c.color, .13)) + ';';
+      'px;--course:' + esc(c.color) + ';--wash:' + esc(tint(c.color, .12)) +
+      ';--tint:' + esc(tint(c.color, .24)) + ';';
   }
   function draftStyle(d, s) {
     return 'top:' + yFor(d.startMin, s) + 'px;height:' + Math.max(20, (d.endMin - d.startMin) * PX_PER_MIN) + 'px;';
@@ -108,7 +109,7 @@
     }
 
     var hint = (!list.length && !draftHtml)
-      ? '<div class="tl-empty-hint">双击空白处划出时间段 · 双指可略微放大</div>' : '';
+      ? '<div class="tl-empty-hint">双击空白处划出时间段 · 双指以手指中心放大局部</div>' : '';
 
     tl.innerHTML = tickMarkup(s) + '<div class="tl-course-layer">' + hint + html + draftHtml + '</div>';
     renderDayRail();
@@ -164,8 +165,12 @@
         b.className = 'wk-block ' + blockClass(c) + (c.locked ? ' locked' : '');
         b.style.cssText = 'top:' + (34 + yFor(c.startMin, s)) + 'px;height:' +
           Math.max(18, (c.endMin - c.startMin) * PX_PER_MIN) + 'px;--course:' + esc(c.color) +
-          ';--tint:' + esc(tint(c.color, .13)) + ';';
-        b.innerHTML = '<b>' + esc(Engine.displayName(c)) + '</b><br>' + Engine.minToTime(c.startMin);
+          ';--wash:' + esc(tint(c.color, .12)) + ';--tint:' + esc(tint(c.color, .24)) + ';';
+        b.title = Engine.displayName(c) + ' ' + Engine.minToTime(c.startMin) + '–' +
+          Engine.minToTime(c.endMin) + (c.location ? ' · ' + c.location : '');
+        b.innerHTML = '<b>' + esc(Engine.displayName(c)) + '</b>' +
+          '<span class="wk-time">' + Engine.minToTime(c.startMin) + '–' + Engine.minToTime(c.endMin) + '</span>' +
+          '<span class="wk-loc">' + esc(c.location || '地点未填') + '</span>';
         col.appendChild(b);
       });
       grid.appendChild(col);
@@ -224,7 +229,7 @@
   /* ---------- 手势 ---------- */
   function pointerDown(e) {
     var tl = $('timeline');
-    if (!tl || e.button > 0) return;
+    if (!tl || e.button > 0 || state.pinch) return;
     if (e.target.closest('.draft-enter')) return; // 交给 click 单次点击处理
 
     var s = Store.load().settings;
@@ -355,6 +360,7 @@
   }
 
   function pointerUp(e) {
+    if (state.pinch) { drag = null; return; }
     if (!drag || e.pointerId !== drag.pointerId) return;
     var tl = $('timeline');
 
@@ -460,52 +466,84 @@
     scroller.addEventListener('touchcancel', release, { passive: true });
   }
 
-  /* 双指微放大：1.0 ~ 1.6 倍，通过改变像素比例重绘，避免 transform 影响滚动 */
+  /* 双指局部放大：像相册一样，以两指中点为锚点，手指下的时间位置保持不动 */
   function touchDist(t0, t1) {
     var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
     return Math.sqrt(dx * dx + dy * dy);
   }
-  function setZoom(z) {
+  function touchMidY(t0, t1) { return (t0.clientY + t1.clientY) / 2; }
+  function updateZoomHint() {
+    var hint = $('jumpHint');
+    if (hint) hint.textContent = state.zoom > 1.01
+      ? '局部放大 ' + Math.round(state.zoom * 100) + '% · 点此复位'
+      : '双击编辑 · 双指局部放大';
+  }
+  function setZoom(z, anchorMin, anchorClientY) {
     var s = Store.load().settings;
     var scroller = $('timelineScroll');
-    var centerMin = scroller ? minForY(scroller.scrollTop + scroller.clientHeight / 2, s) : null;
     var next = clamp(z, 1, 1.6);
-    if (Math.abs(next - state.zoom) < .01) return;
+    if (Math.abs(next - state.zoom) < .005) return;
+    var rect = scroller ? scroller.getBoundingClientRect() : null;
+    if (scroller && anchorMin == null) {
+      anchorMin = Engine.yToMin(scroller.scrollTop + scroller.clientHeight / 2,
+        viewRange(s).start, PX_PER_MIN, s.snap);
+      anchorClientY = rect ? rect.top + scroller.clientHeight / 2 : scroller.clientHeight / 2;
+    }
     state.zoom = next;
     PX_PER_MIN = BASE_PX * next;
     renderTimeline();
-    if (centerMin != null && scroller) {
-      scroller.scrollTop = Math.max(0, yFor(centerMin, s) - scroller.clientHeight / 2);
+    if (scroller && anchorMin != null) {
+      var localY = anchorClientY != null && rect ? anchorClientY - rect.top : 0;
+      scroller.scrollTop = Math.max(0, yFor(anchorMin, s) - localY);
     }
-    var hint = $('jumpHint');
-    if (hint) hint.textContent = '双击编辑 · 双指放大 ' + Math.round(next * 100) + '%';
+    updateZoomHint();
+  }
+  function resetZoom() {
+    if (state.zoom <= 1.01) return;
+    setZoom(1);
+    if (global.App) App.toast('已恢复原始比例');
   }
   function bindPinch(scrollerId) {
     var scroller = $(scrollerId);
     if (!scroller || scroller.dataset.pinch) return;
     scroller.dataset.pinch = '1';
-    var startDist = 0, startZoom = 1, active = false, raf = 0, target = 1;
+    var startDist = 0, startZoom = 1, active = false, raf = 0, target = 1, midY = 0;
 
     scroller.addEventListener('touchstart', function (e) {
       if (e.touches.length !== 2) return;
       active = true;
+      state.pinch = true;
+      drag = null;
+      lastTap = null;
       startDist = touchDist(e.touches[0], e.touches[1]) || 1;
       startZoom = state.zoom;
       target = startZoom;
+      midY = touchMidY(e.touches[0], e.touches[1]);
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
 
     scroller.addEventListener('touchmove', function (e) {
       if (!active || e.touches.length !== 2) return;
       if (e.cancelable) e.preventDefault();
+      midY = touchMidY(e.touches[0], e.touches[1]);
       target = clamp(startZoom * touchDist(e.touches[0], e.touches[1]) / startDist, 1, 1.6);
       if (raf) return;
-      raf = global.requestAnimationFrame(function () { raf = 0; setZoom(target); });
+      raf = global.requestAnimationFrame(function () {
+        raf = 0;
+        var sc = $(scrollerId);
+        var s = Store.load().settings;
+        if (!sc || Math.abs(target - state.zoom) < .005) return;
+        var rect = sc.getBoundingClientRect();
+        var anchorMin = Engine.yToMin(sc.scrollTop + (midY - (rect ? rect.top : 0)),
+          viewRange(s).start, PX_PER_MIN, s.snap); // 用放大前的比例定位手指下的时刻
+        setZoom(target, anchorMin, midY);
+      });
     }, { passive: false });
 
     function end(e) {
       if (!active || e.touches.length >= 2) return;
       active = false;
+      state.pinch = false;
       if (raf) { global.cancelAnimationFrame && global.cancelAnimationFrame(raf); raf = 0; }
     }
     scroller.addEventListener('touchend', end, { passive: true });
@@ -537,6 +575,7 @@
     bindElastic('timelineScroll', 'timeline');
     bindElastic('weekScroll', 'weekGrid');
     bindPinch('timelineScroll');
+    on('jumpHint', 'click', resetZoom);
   }
 
   global.Timeline = {

@@ -56,12 +56,13 @@
 
     var card = $('heroCard');
     card.className = 'hero-card';
-    var status = $('heroStatus'), name = $('heroName'), time = $('heroTime'),
+    var title = $('heroTitle'), pill = $('heroStatus'), name = $('heroName'), time = $('heroTime'),
       place = $('heroPlace'), count = $('heroCount');
+    function state(t, p) { if (title) title.textContent = t; if (pill) pill.textContent = p; }
 
     if (!info.inTerm) {
       card.classList.add('empty');
-      status.textContent = '假期中';
+      state('假期中', '提醒');
       name.textContent = '好好休息';
       time.textContent = '';
       place.textContent = '';
@@ -71,7 +72,7 @@
     }
     if (!next.course) {
       card.classList.add('empty');
-      status.textContent = '暂无课程';
+      state('暂无课程', '提醒');
       name.textContent = '今天没有课';
       time.textContent = '';
       place.textContent = '';
@@ -87,14 +88,14 @@
 
     if (next.status === 'ongoing') {
       card.classList.add('ongoing');
-      status.textContent = '正在上课';
+      state('正在上课', '课程');
       count.textContent = '距离下课 ' + fmtDur(c.endMin - next.nowMin);
     } else if (next.status === 'upcoming') {
       if (c.startMin - next.nowMin <= 30) card.classList.add('soon');
-      status.textContent = '下节课';
+      state('下节课', '课程');
       count.textContent = '距离上课 ' + fmtDur(c.startMin - next.nowMin);
     } else {
-      status.textContent = next.dayOffset === 1 ? '明天的课' : '接下来的课';
+      state(next.dayOffset === 1 ? '明天的课' : '接下来的课', '课程');
       count.textContent = Engine.minToTime(c.startMin) + ' 开始';
     }
     renderHeroRail(next, nowMin);
