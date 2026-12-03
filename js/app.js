@@ -1,4 +1,4 @@
-/* 主应用：下节课 / 时间轴课表 + 设置弹层 + 课程编辑 */
+/* 主应用：下节课 / 课表编辑 / 设置 / 课程编辑（输入框与联想合并） */
 (function (global) {
   'use strict';
 
@@ -18,19 +18,40 @@
   }
 
   /* ---------- 首页 ---------- */
+  function fmtDur(min) {
+    min = Math.max(0, Math.round(min));
+    var h = Math.floor(min / 60), m = min % 60;
+    if (h > 0) return h + '小时' + (m ? m + '分' : '');
+    return m + '分钟';
+  }
+  function fmtDate(d) { return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function railPct(min) { return Math.max(1, Math.min(99, min / 1440 * 100)); }
+  function renderHeroRail(next, nowMin) {
+    var now = $('heroNow'), dot = $('heroDot');
+    if (now) now.style.left = railPct(nowMin) + '%';
+    if (!dot) return;
+    var show = !!(next && next.course && next.status !== 'tomorrow');
+    dot.hidden = !show;
+    if (show) dot.style.left = railPct(next.course.startMin) + '%';
+  }
+
   function renderHome() {
     var data = Store.load();
-    var next = Engine.findNextCourse(new Date(), data);
+    var now = new Date();
+    var next = Engine.findNextCourse(now, data);
     var info = next.weekInfo;
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+
     $('chipWeek').textContent = info.inTerm
       ? '第' + info.week + '周 · ' + (info.isOdd ? '单周' : '双周')
       : '假期中';
-    $('chipDay').textContent = Engine.WEEK_NAMES[Engine.dayOfWeek(new Date())];
+    $('chipDay').textContent = Engine.WEEK_NAMES[Engine.dayOfWeek(now)];
+    $('heroDate').textContent = fmtDate(now);
 
     var card = $('heroCard');
     card.className = 'hero-card';
     var status = $('heroStatus'), name = $('heroName'), time = $('heroTime'),
-      place = $('heroPlace'), count = $('heroCount'), date = $('heroDate');
+      place = $('heroPlace'), count = $('heroCount');
 
     if (!info.inTerm) {
       card.classList.add('empty');
@@ -39,7 +60,7 @@
       time.textContent = '';
       place.textContent = '';
       count.textContent = '在设置里检查开学日期';
-      date.textContent = '';
+      renderHeroRail(null, nowMin);
       return;
     }
     if (!next.course) {
@@ -49,7 +70,7 @@
       time.textContent = '';
       place.textContent = '';
       count.textContent = '可在「课表」页添加课程';
-      date.textContent = '';
+      renderHeroRail(null, nowMin);
       return;
     }
 
@@ -64,24 +85,15 @@
       card.classList.add('ongoing');
       status.textContent = '正在上课';
       count.textContent = '距离下课 ' + fmtDur(c.endMin - next.nowMin);
-      date.textContent = '';
     } else if (next.status === 'upcoming') {
       if (c.startMin - next.nowMin <= 30) card.classList.add('soon');
       status.textContent = '下节课';
       count.textContent = '距离上课 ' + fmtDur(c.startMin - next.nowMin);
-      date.textContent = '';
     } else {
       status.textContent = next.dayOffset === 1 ? '明天的课' : '接下来的课';
       count.textContent = start + ' 开始';
-      date.textContent = next.dayOffset === 1 ? '明天' : Engine.WEEK_NAMES[Engine.dayOfWeek(new Date(new Date().getTime() + 86400000 * next.dayOffset))];
     }
-  }
-
-  function fmtDur(min) {
-    min = Math.max(0, Math.round(min));
-    var h = Math.floor(min / 60), m = min % 60;
-    if (h > 0) return h + '小时' + (m ? m + '分' : '');
-    return m + '分钟';
+    renderHeroRail(next, nowMin);
   }
 
   /* ---------- 页面切换 ---------- */
@@ -90,7 +102,7 @@
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-page') === name); });
     if (name === 'schedule' && global.Timeline) Timeline.render();
     if (name === 'home') renderHome();
-    window.scrollTo && window.scrollTo(0, 0);
+    try { window.scrollTo && window.scrollTo(0, 0); } catch (e) { /* 非浏览器环境忽略 */ }
   }
 
   /* ---------- 弹层通用 ---------- */
@@ -102,17 +114,23 @@
   function closeSheet() { $('sheetMask').classList.remove('show'); }
 
   /* ---------- 课程编辑 / 新增 ---------- */
-  function openCourseSheet(course, day, startMin) {
+  function openCourseSheet(course, day, startMin, endMin) {
     var data = Store.load();
+    var s = data.settings;
     var isNew = !course;
-    var d = day || (course ? course.day : (Engine.dayOfWeek(new Date()) <= data.settings.days ? Engine.dayOfWeek(new Date()) : 1));
+    var d = day || (course ? course.day : (Engine.dayOfWeek(new Date()) <= s.days ? Engine.dayOfWeek(new Date()) : 1));
     var sm = isNew ? (startMin != null ? startMin : 480) : course.startMin;
-    var em = isNew ? Math.min(data.settings.dayEnd, sm + data.settings.defaultDuration) : course.endMin;
+    var em = isNew
+      ? (endMin != null ? endMin : Math.min(s.dayEnd, sm + s.defaultDuration))
+      : course.endMin;
+    sm = Math.max(s.dayStart, Math.min(s.dayEnd - 15, sm));
+    em = Math.max(sm + 15, Math.min(s.dayEnd, em));
+
     var weeks = isNew ? 'all' : (course.weeks && typeof course.weeks === 'object' ? 'all' : course.weeks);
     var color = isNew ? Store.COLORS[data.courses.length % Store.COLORS.length] : course.color;
 
     var dayOpts = '';
-    for (var i = 1; i <= data.settings.days; i++) {
+    for (var i = 1; i <= s.days; i++) {
       dayOpts += '<option value="' + i + '"' + (i === d ? ' selected' : '') + '>' + Engine.WEEK_NAMES[i] + '</option>';
     }
     var colorHtml = Store.COLORS.map(function (c) {
@@ -123,10 +141,11 @@
     }).join('');
 
     var html =
-      '<div class="form-row"><label>课程名称</label><input id="fName" value="' + esc(course ? course.name : '') + '" placeholder="输入或从下方选择"></div>' +
-      '<div class="course-picker">' +
-        '<input class="cp-input" id="fSearch" placeholder="输入关键字联想，如：高">' +
-        '<div class="cp-list" id="fCpList"></div>' +
+      '<div class="form-row"><label>课程名称</label>' +
+        '<div class="input-suggest">' +
+          '<input id="fName" value="' + esc(course ? course.name : '') + '" placeholder="输入课程名，或输入关键字从下方选择" autocomplete="off">' +
+          '<div class="suggest-list" id="fSuggest"></div>' +
+        '</div>' +
       '</div>' +
       '<div class="form-grid">' +
         '<div class="form-row"><label>星期</label><select id="fDay">' + dayOpts + '</select></div>' +
@@ -157,24 +176,62 @@
       $('fColors').querySelectorAll('.color-dot').forEach(function (x) { x.classList.toggle('active', x === b); });
     });
 
-    // 课程联想
-    var pool = Courses.poolFor(Store.load().settings.major);
-    var list = $('fCpList');
-    function showMatches(q) {
-      var arr = Courses.match(q, pool, 10);
-      if (!arr.length) { list.innerHTML = ''; return; }
-      list.innerHTML = arr.map(function (n) { return '<div class="cp-item" data-name="' + esc(n) + '">' + esc(n) + '</div>'; }).join('');
+    /* 课程名输入框本身即联想框：打字出候选，点选用候选，不点则保留自输文字 */
+    var pool = Courses.poolFor(s.major);
+    var suggest = $('fSuggest');
+    var nameInput = $('fName');
+    var matches = [], activeIdx = -1;
+
+    function hideSuggest() {
+      suggest.classList.remove('show');
+      suggest.innerHTML = '';
+      matches = [];
+      activeIdx = -1;
     }
-    $('fSearch').addEventListener('input', function () { showMatches(this.value); });
-    list.addEventListener('click', function (e) {
-      var it = e.target.closest('.cp-item');
+    function renderSuggest(q) {
+      q = String(q || '').trim();
+      if (!q) { hideSuggest(); return; }
+      matches = Courses.match(q, pool, 8);
+      activeIdx = -1;
+      if (!matches.length) {
+        suggest.innerHTML = '<div class="suggest-empty">没有匹配项，可直接保留你输入的名称</div>';
+        suggest.classList.add('show');
+        return;
+      }
+      suggest.innerHTML = matches.map(function (n, i) {
+        return '<div class="suggest-item' + (i === activeIdx ? ' active' : '') + '" data-name="' + esc(n) + '">' + esc(n) + '</div>';
+      }).join('');
+      suggest.classList.add('show');
+    }
+    function moveActive(step) {
+      if (!matches.length) return;
+      activeIdx = (activeIdx + step + matches.length) % matches.length;
+      suggest.querySelectorAll('.suggest-item').forEach(function (it, i) {
+        it.classList.toggle('active', i === activeIdx);
+      });
+    }
+    nameInput.addEventListener('input', function () { renderSuggest(this.value); });
+    nameInput.addEventListener('focus', function () { if (this.value.trim()) renderSuggest(this.value); });
+    nameInput.addEventListener('keydown', function (e) {
+      if (!suggest.classList.contains('show') || !matches.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        nameInput.value = matches[activeIdx >= 0 ? activeIdx : 0];
+        hideSuggest();
+      } else if (e.key === 'Escape') { hideSuggest(); }
+    });
+    suggest.addEventListener('pointerdown', function (e) {
+      var it = e.target.closest('.suggest-item');
       if (!it) return;
-      $('fName').value = it.getAttribute('data-name');
-      list.innerHTML = '';
+      e.preventDefault();
+      nameInput.value = it.getAttribute('data-name');
+      hideSuggest();
     });
 
     $('fSave').addEventListener('click', function () {
-      var name = $('fName').value.trim();
+      var name = nameInput.value.trim();
       if (!name) { toast('请填写课程名称'); return; }
       var sp = Engine.timeToMin($('fStart').value);
       var ep = Engine.timeToMin($('fEnd').value);
@@ -189,7 +246,9 @@
         weeks: weeksVal, color: colorVal
       };
       if (isNew) Store.addCourse(patch); else Store.updateCourse(course.id, patch);
+      hideSuggest();
       closeSheet();
+      if (global.Timeline) Timeline.clearDraft();
       renderHome();
       if (global.Timeline) Timeline.render();
       toast(isNew ? '已添加' : '已保存');
@@ -254,6 +313,7 @@
         d.settings.defaultDuration = Number($('setDur').value) || 90;
         d.settings.major = $('setMajor').value;
       });
+      if (global.Timeline) Timeline.clearDraft();
       closeSheet();
       renderHome();
       if (global.Timeline) Timeline.render();
@@ -282,6 +342,7 @@
         reader.onload = function () {
           try {
             Store.importData(String(reader.result));
+            if (global.Timeline) Timeline.clearDraft();
             closeSheet(); renderHome();
             if (global.Timeline) Timeline.render();
             toast('导入成功');
@@ -295,13 +356,14 @@
     $('setClear').addEventListener('click', function () {
       if (!confirm('确定清空所有课程？此操作不可撤销。')) return;
       Store.clearCourses();
+      if (global.Timeline) Timeline.clearDraft();
       closeSheet(); renderHome();
       if (global.Timeline) Timeline.render();
       toast('已清空');
     });
   }
 
-  /* ---------- 运行环境检测：iOS 主屏幕 vs 浏览器 ---------- */
+  /* ---------- 运行环境检测 ---------- */
   function isStandalone() {
     try {
       if (global.navigator && global.navigator.standalone === true) return true;
@@ -324,11 +386,7 @@
   function checkStandaloneWarn() {
     var warn = $('standaloneWarn');
     if (!warn) return;
-    if (isIOS() && !isStandalone()) {
-      warn.hidden = false;
-    } else {
-      warn.hidden = true;
-    }
+    warn.hidden = !(isIOS() && !isStandalone());
     layoutForWarn();
   }
 

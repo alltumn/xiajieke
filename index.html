@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#f6f7fb">
+<meta name="theme-color" content="#f7f7f4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="下节课">
@@ -18,7 +18,7 @@
 <div class="topbar">
   <div class="brand"><span class="brand-mark">下</span><span class="brand-text">下节课</span></div>
   <button class="icon-btn" id="btnSettings" aria-label="设置">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.54 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.54a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.46 9v.09A1.7 1.7 0 0 0 21 10.1h.09a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg>
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.54 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.54a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.46 9v.09A1.7 1.7 0 0 0 21 10.1h.09a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg>
   </button>
 </div>
 
@@ -37,9 +37,12 @@
   <!-- 第一页：下节课 -->
   <section class="page active" id="page-home">
     <div class="home-wrap">
-      <div class="context-row">
-        <span class="ctx-chip" id="chipWeek">第1周 · 单周</span>
-        <span class="ctx-chip" id="chipDay">周一</span>
+      <div class="home-head">
+        <div class="home-heading">下节课</div>
+        <div class="context-row">
+          <span class="ctx-chip" id="chipWeek">第1周 · 单周</span>
+          <span class="ctx-chip alt" id="chipDay">周一</span>
+        </div>
       </div>
 
       <div class="hero-card" id="heroCard">
@@ -47,39 +50,62 @@
           <span class="pill" id="heroStatus">下节课</span>
           <span class="hero-date" id="heroDate"></span>
         </div>
-        <div class="hero-name" id="heroName">—</div>
-        <div class="hero-meta">
-          <span class="hero-meta-item" id="heroTime"></span>
-          <span class="hero-meta-item" id="heroPlace"></span>
+        <div class="hero-main">
+          <div class="hero-name" id="heroName">—</div>
+          <div class="hero-count" id="heroCount"></div>
         </div>
-        <div class="hero-count" id="heroCount"></div>
+        <div class="hero-lower">
+          <div class="hero-field">
+            <span class="hero-label">时间</span>
+            <div class="hero-time" id="heroTime"></div>
+          </div>
+          <div class="hero-field">
+            <span class="hero-label">地点</span>
+            <div class="hero-place" id="heroPlace"></div>
+          </div>
+        </div>
+        <div class="hero-rail" id="heroRail">
+          <span class="hero-rail-line"></span>
+          <span class="hero-now" id="heroNow"></span>
+          <span class="hero-dot" id="heroDot" hidden></span>
+        </div>
       </div>
 
-      <div class="home-tip" id="homeTip">点下方「课表」录入你的课程</div>
+      <div class="home-tip" id="homeTip">点下方「课表」，先拖出时间段，再录入课程</div>
     </div>
   </section>
 
-  <!-- 第二页：时间轴课表 -->
+  <!-- 第二页：课表 -->
   <section class="page" id="page-schedule">
     <div class="schedule-head">
       <div class="mode-switch" id="modeSwitch">
-        <button class="mode-btn active" data-view="edit">编辑</button>
+        <button class="mode-btn active" data-view="edit">时间轴</button>
+        <button class="mode-btn" data-view="table">表格</button>
         <button class="mode-btn" data-view="week">周视图</button>
       </div>
     </div>
 
-    <!-- 编辑模式：单轴 -->
+    <!-- 编辑模式：左栏日期 + 右侧时间轴 -->
     <div id="editView">
-      <div class="day-tabs" id="dayTabs"></div>
-      <div class="jump-row">
-        <span class="jump-label">跳到</span>
-        <input type="time" id="jumpTime" class="jump-input" step="300">
-        <button class="jump-btn" id="btnJumpNow">现在</button>
-        <span class="jump-hint" id="jumpHint">双击空白处添加课程</span>
+      <div class="editor-grid">
+        <aside class="day-rail" id="dayRail"></aside>
+        <div class="timeline-panel">
+          <div class="jump-row">
+            <span class="jump-label">跳到</span>
+            <input type="time" id="jumpTime" class="jump-input" step="300">
+            <button class="jump-btn" id="btnJumpNow">现在</button>
+            <span class="jump-hint" id="jumpHint">在空白处拖动，先划定时间</span>
+          </div>
+          <div class="timeline-scroll" id="timelineScroll">
+            <div class="timeline" id="timeline"></div>
+          </div>
+        </div>
       </div>
-      <div class="timeline-scroll" id="timelineScroll">
-        <div class="timeline" id="timeline"></div>
-      </div>
+    </div>
+
+    <!-- 表格模式：按天列出课程，可切回时间轴 -->
+    <div id="tableView" style="display:none">
+      <div class="table-scroll" id="tableList"></div>
     </div>
 
     <!-- 周视图模式：各天并列 -->
@@ -94,11 +120,11 @@
 
 <nav class="tabbar">
   <button class="tab active" data-page="home">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
     <span>下节课</span>
   </button>
   <button class="tab" data-page="schedule">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 9v12M13 9v12M18 9v12"/></svg>
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 9v12M13 9v12M18 9v12"/></svg>
     <span>课表</span>
   </button>
 </nav>
