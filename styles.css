@@ -456,12 +456,13 @@ input,select{outline:none}
 .ocr-card.low .ocr-conf{color:var(--warn)}
 .ocr-thumb{width:100%;max-height:110px;object-fit:contain;background:var(--surface-2);border-radius:8px;margin-bottom:10px}
 .ocr-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.ocr-f label{display:block;font-size:11px;color:var(--ink2);margin-bottom:4px}
+.ocr-f{min-width:0}
+.ocr-f label{display:block;font-size:11px;color:var(--ink2);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ocr-f input,.ocr-f select{
-  width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;
-  background:var(--surface-2);color:var(--ink);font-size:13px;
+  display:block;width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:9px;
+  background:var(--surface-2);color:var(--ink);font-size:13px;line-height:36px;
 }
+.ocr-f input[type="time"]{padding:0 6px;font-variant-numeric:tabular-nums}
 .ocr-f input:focus,.ocr-f select:focus{border-color:var(--accent);background:var(--surface)}
-.ocr-f-day{grid-column:1 / -1}
 .ocr-raw{margin-top:10px;font-size:11px;color:var(--ink3);line-height:1.5;word-break:break-all}
 .ocr-actions-bottom{margin:16px 0 8px}
