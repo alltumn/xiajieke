@@ -1,0 +1,2 @@
+/*! 下节课 | Copyright (c) 2026 作者. All rights reserved. 专有软件 / Proprietary — NOT open source. 禁止复制、修改、逆向、分发。详见 LICENSE. */
+export const COURSE_COLOR_COUNT=48;export function hashCourseColor(t){const r=String(t||"").trim();if(!r)return 0;let o=0;for(let t=0;t<r.length;t++)o=31*o+r.charCodeAt(t)>>>0;return o%48}

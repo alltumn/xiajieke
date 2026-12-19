@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<!--
+  下节课 — Proprietary Software / 专有软件，不开源
+  Copyright (c) 2026 作者. All rights reserved.
+  未经书面许可，禁止复制、修改、逆向工程或重新分发。详见 LICENSE。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="copyright" content="Copyright (c) 2026 作者. All rights reserved. Proprietary, not open source.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#f7f7f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="下节课">
+<link rel="manifest" href="manifest.webmanifest?v=19">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="stylesheet" href="styles.css?v=19">
+<title>下节课</title>
+</head>
+<body data-page="home">
+
+<main id="main">
+
+  <!-- 第一页：下节课；上（日期+标题）中（课程最大）下（时间/地点） -->
+  <section class="page active" id="page-home">
+    <div class="home-wrap">
+      <div class="home-head">
+        <div class="home-topline">
+          <span class="home-date" id="heroDate"></span>
+          <button class="home-setting" id="btnHomeSettings" type="button" aria-label="设置">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+        <h1 class="home-title" id="heroTitle">下节课</h1>
+        <div class="context-row">
+          <button class="ctx-chip chip-btn" id="chipWeek" type="button" title="点击修改当前周数">第1周 · 单周</button>
+          <span class="ctx-chip alt" id="chipDay">周一</span>
+        </div>
+      </div>
+
+      <div class="hero-card" id="heroCard">
+        <div class="hero-course">
+          <span class="hero-pill" id="heroStatus">课程</span>
+          <div class="hero-name" id="heroName">—</div>
+          <div class="hero-count" id="heroCount"></div>
+        </div>
+        <div class="hero-info">
+          <div class="hero-field hero-field-time">
+            <span class="hero-field-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span>
+            <span><span class="hero-label">时间</span><span class="hero-time" id="heroTime" style="display:block"></span></span>
+          </div>
+          <div class="hero-field hero-field-place">
+            <span class="hero-field-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+            <span><span class="hero-label">地点</span><span class="hero-place" id="heroPlace" style="display:block"></span></span>
+          </div>
+        </div>
+        <div class="hero-rail" id="heroRail">
+          <span class="hero-rail-line"></span>
+          <span class="hero-now" id="heroNow"></span>
+          <span class="hero-dot" id="heroDot" hidden></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第二页：课表 -->
+  <section class="page" id="page-schedule">
+    <div class="schedule-head">
+      <div class="mode-switch" id="modeSwitch">
+        <button class="mode-btn active" data-view="edit">时间轴</button>
+        <button class="mode-btn" data-view="week">周视图</button>
+      </div>
+    </div>
+
+    <!-- 编辑模式：左栏七天日期 + 右侧时间轴 -->
+    <div id="editView">
+      <div class="editor-grid">
+        <aside class="day-rail" id="dayRail"></aside>
+        <div class="timeline-panel">
+          <div class="jump-row">
+            <span class="jump-label">跳到</span>
+            <input type="time" id="jumpTime" class="jump-input" step="300">
+            <button class="jump-btn" id="btnJumpNow" type="button">现在</button>
+            <button class="jump-btn" id="btnRange" type="button">时间范围</button>
+            <button class="jump-btn" id="btnResetZoom" type="button">复位</button>
+            <button class="jump-btn jump-ocr" id="btnOcr" type="button">拍照识图</button>
+          </div>
+          <div class="timeline-scroll" id="timelineScroll">
+            <div class="timeline" id="timeline"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 周视图模式：各天并列，支持双指缩放与一屏全览 -->
+    <div id="weekView" style="display:none">
+      <div class="week-bar">
+        <span class="week-bar-hint">双指缩放</span>
+        <button class="jump-btn" id="btnWeekFit" type="button">全览</button>
+        <button class="jump-btn" id="btnWeekReset" type="button">复位</button>
+      </div>
+      <div class="week-scroll" id="weekScroll">
+        <div class="week-grid" id="weekGrid"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button class="tab active" data-page="home">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+    <span>下节课</span>
+  </button>
+  <button class="tab" data-page="schedule">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 9v12M13 9v12M18 9v12"/></svg>
+    <span>课表</span>
+  </button>
+</nav>
+
+<!-- 弹层 -->
+<div class="sheet-mask" id="sheetMask">
+  <div class="sheet" id="sheet">
+    <div class="sheet-head">
+      <span class="sheet-title" id="sheetTitle">编辑</span>
+      <button class="sheet-close" id="sheetClose">×</button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- 拍照识图弹层 -->
+<div class="sheet-mask" id="ocrMask">
+  <div class="sheet" id="ocrSheet">
+    <div class="sheet-head">
+      <span class="sheet-title" id="ocrTitle">拍照识图</span>
+      <button class="sheet-close" id="ocrClose">×</button>
+    </div>
+    <div class="sheet-body" id="ocrBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/ocrFeature.js?v=19"></script>
+<script src="js/analytics.js?v=19"></script>
+<script src="js/store.js?v=19"></script>
+<script src="js/engine.js?v=19"></script>
+<script src="js/courses.js?v=19"></script>
+<script src="js/timeline.js?v=19"></script>
+<script src="js/app.js?v=19"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
