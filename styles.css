@@ -462,7 +462,7 @@ input,select{outline:none}
   display:block;width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:9px;
   background:var(--surface-2);color:var(--ink);font-size:13px;line-height:36px;
 }
-.ocr-f input[type="time"]{padding:0 6px;font-variant-numeric:tabular-nums}
+.ocr-f .f-time{font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .ocr-f input:focus,.ocr-f select:focus{border-color:var(--accent);background:var(--surface)}
 .ocr-raw{margin-top:10px;font-size:11px;color:var(--ink3);line-height:1.5;word-break:break-all}
 .ocr-actions-bottom{margin:16px 0 8px}
