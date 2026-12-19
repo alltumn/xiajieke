@@ -1,2 +1,0 @@
-/*! 下节课 | Copyright (c) 2026 作者. All rights reserved. 专有软件 / Proprietary — NOT open source. 禁止复制、修改、逆向、分发。详见 LICENSE. */
-!function(){"use strict";var n="3S1Z8wTNMIUHyhkD";function i(){window.LA&&"function"==typeof window.LA.init&&window.LA.init({id:n,ck:n})}if(window.LA&&"function"==typeof window.LA.init)i();else{var t=document.createElement("script");t.charset="UTF-8",t.id="LA_COLLECT",t.src="https://sdk.51.la/js-sdk-pro.min.js",t.async=!0,t.onload=i,document.head.appendChild(t)}}();
