@@ -445,6 +445,9 @@ input,select{outline:none}
 .ocr-bar span{display:block;height:100%;background:var(--green);transition:width .25s}
 .ocr-progress-pct{margin-top:10px;font-size:12px;color:var(--ink3)}
 .ocr-review-hint{font-size:12px;color:var(--ink2);line-height:1.6;padding:2px 0 12px}
+.ocr-time-notice{font-size:12px;line-height:1.6;color:var(--warn);background:var(--warn-soft);border:1px dashed var(--warn);border-radius:10px;padding:9px 11px;margin-bottom:12px}
+.ocr-time-tag{font-size:11px;color:var(--warn);border:1px solid var(--warn);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.ocr-f.ocr-time-guess input{border-style:dashed;border-color:var(--warn)}
 .ocr-card{
   border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--surface);
 }
